@@ -8576,6 +8576,7 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
   if (e.state !== 'down') e.state = 'idle';
   if (e === HG.shu) { hgShuBrain(e, dt); return true; }
   const U = e.hgU, D = HG.duel;
+  if (grTick(e, dt)) return true;   // 大将の退き（体力が半分を切ったら馬で補給拠点か後方へ）
   if (e.hgCmd) { hgGo(e, U.x - U.fx * 4, U.z - U.fz * 4, 2.4, dt); return true; }
   if (D && (D.L === e || D.help === e)) { hgGo(e, D.x + (D.help === e ? 1.8 : -1.1), D.z + (D.help === e ? 1.6 : 0), 3.5, dt); if (HG.shu) e.faceWant = Math.atan2(HG.shu.s.position.x - p.x, HG.shu.s.position.z - p.z); return true; }
   if (e.hgWall) { const k = e.hgWall; hgGo(e, k[0], k[1], 3, dt); if (HG.shu && isUp(HG.shu)) e.faceWant = Math.atan2(HG.shu.s.position.x - p.x, HG.shu.s.position.z - p.z); return true; }
@@ -8599,6 +8600,43 @@ function hgLod(dt) { if ((HG.lodT -= dt) > 0) return; HG.lodT = 0.25; const pp =
   const C = []; const M = HG.grid, cx = Math.floor(pp.x / 8), cz = Math.floor(pp.z / 8), n = Math.ceil(Rin / 8);
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const t of [0, 1]) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + t); if (L) for (const o of L) { if (!o.alive || o.real || o.tank || o.U.kind === 'cav') continue; const d = Math.hypot(o.x - pp.x, o.z - pp.z); if (d < Rin) C.push([d, o]); } }
   C.sort((a, b) => a[0] - b[0]); for (const [, o] of C) { if (HG.rl.length >= cap) break; hgPromote(o); } }
+// ---- 大将の退き（大平原・拠点争奪の野・九重谷、両軍）：日本の侍大将（西園寺）と中国の総大将は、体力が半分を切ったら馬で
+//      いちばん近い味方の補給拠点へ退く（敵の多い拠点は避ける）。無ければ自軍の本陣（すでに本陣なら、さらに後ろ）へ。
+//      着いたら手当てを受けて少しずつ治り、九割まで戻ったら隊へ戻る。拠点を取られたり敵が迫ったら、また退く。殿は対象外 ----
+const GR_ST = { heigen: 1, kyoten: 1, kokonoe: 1 };
+function grIsGen(e) { if (!e || typeof builtStage === 'undefined' || !GR_ST[builtStage] || !HG.on) return false; if (e === HG.cmd || (KT.on && e === KT.gen)) return true; return e.hgK === 'ojou'; }
+function grFoes(x, z, team, r) { const out = [], M = HG.grid, t = team === 'blue' ? 1 : 0, cx = Math.floor(x / 8), cz = Math.floor(z / 8), n = Math.ceil(r / 8); if (!M) return out;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + t); if (L) for (const o of L) if (o.alive && o.team !== team && Math.abs(o.x - x) < r && Math.abs(o.z - z) < r) out.push(o); } return out; }
+function grRearSign(team) { return team === 'blue' ? -1 : 1; }   // どのステージも日本は南（−z）、中国は北（＋z）
+function grPick(e) { const p = e.s.position, team = e.team; let best = null, bc = 1e9;
+  if (KT.on) for (const B of KT.bases) { if (B.team !== team || B.hq || !(B.kind === 'supply' || B.kind === 'both')) continue; const d = Math.hypot(B.x - p.x, B.z - p.z), c = d + grFoes(B.x, B.z, team, 40).length * 4; if (c < bc) { bc = c; best = B; } }
+  if (best) return { x: best.x, z: best.z, B: best, kind: 'hub' };
+  const sg = grRearSign(team), H = KT.on ? KT.bases.find(B => B.hq && B.team === team) : null; let hx, hz;
+  if (H) { hx = H.x; hz = H.z; } else { const U = (team === 'blue' ? HG.UB : HG.UO).find(V => V.st !== 'gone' && (V.kind === 'hq' || V.role === 'hq')); if (U) { hx = U.x; hz = U.z + sg * 12; } else { hx = p.x; hz = p.z + sg * 120; } }
+  if (Math.hypot(hx - p.x, hz - p.z) < 25) hz += sg * 50;   // もう本陣にいる：さらに後ろへ
+  return { x: hx, z: hz, B: H, kind: 'rear' };
+}
+function grSteer(e, tx, tz, dt) { const p = e.s.position; let dx = tx - p.x, dz = tz - p.z; const d = Math.hypot(dx, dz); if (d < 4) { e.moving = false; return true; } dx /= d; dz /= d;
+  let ax = 0, az = 0; for (const q of grFoes(p.x, p.z, e.team, 26)) { const vx = p.x - q.x, vz = p.z - q.z, l = Math.hypot(vx, vz) || 1, w = (26 - l) / 26; ax += vx / l * w; az += vz / l * w; }   // 敵の列から遠ざかる向きを足す
+  const al = Math.hypot(ax, az); if (al > 0) { const k = Math.min(1.5, al * 0.3); ax = ax / al * k; az = az / al * k; }
+  let vx = dx + ax, vz = dz + az; if (vx * dx + vz * dz < 0.15) { vx += dx * 0.6; vz += dz * 0.6; }   // 押し返されて止まらない：少しは目的へ進む
+  const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl; if (!isFinite(vx) || !isFinite(vz)) { e.moving = false; return false; }
+  hgGo(e, p.x + vx * 6, p.z + vz * 6, e.hgRide ? 8.5 : 4.2, dt); return false; }   // 馬なら騎馬の速さ
+function grTick(e, dt) {
+  if (!grIsGen(e) || !isUp(e)) { if (e && e.grRet) e.grRet = null; return false; }
+  let R = e.grRet;
+  if (!R) { if (!(e.hp <= e.hpMax * 0.5) || (KT.on && KT.ph !== 'battle') || HG.done) return false;
+    R = e.grRet = Object.assign(grPick(e), { ph: 'go', t0: HG.t, reT: 3 }); (HG.grLog = HG.grLog || []).push([Math.round(HG.t), e.ks2Title || '', e.team, R.kind, R.B ? R.B.label : null, +e.hp.toFixed(1)]); }
+  if (R.ph === 'go') {
+    if ((R.reT -= dt) <= 0) { R.reT = 3; if (R.B && R.B.team !== e.team) Object.assign(R, grPick(e)); }   // 向かっていた拠点が取られた
+    if (grSteer(e, R.x, R.z, dt)) { R.ph = 'rest'; R.tA = HG.t; HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'arrive', R.kind]); }
+    return true; }
+  // 手当て：二分ほどで空から満ちる速さ。九割まで治り、20 秒以上休んだら隊へ戻る
+  e.moving = false; e.hp = Math.min(e.hpMax, e.hp + e.hpMax / 120 * dt);
+  if ((R.reT -= dt) <= 0) { R.reT = 2; if ((R.B && R.B.team !== e.team) || grFoes(e.s.position.x, e.s.position.z, e.team, 18).length >= 6) { Object.assign(R, grPick(e), { ph: 'go' }); return true; } }
+  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20) { e.grRet = null; HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
+  return true;
+}
 function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = e.team === 'blue' ? 'orange' : 'blue'; o.x = p.x; o.z = p.z; o.hp = e.hp;
   if (e.hgHit) { e.hgHit.t -= dt; if (e.hgHit.t <= 0) { const h = e.hgHit; e.hgHit = null; const t = h.t2; if (t === player) { if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < h.r + 0.4 && !player.god && state === 'play' && Math.random() < 0.35) { hurtPlayer(e.hgW === 'dao' ? 5 : 4); popup(e.hgW === 'dao' ? '大刀で斬られた！' : e.hgW === 'knife' ? 'ナイフで突かれた！' : '槍に突かれた！'); } }
       else if (t && t.alive && Math.hypot(t.x - p.x, t.z - p.z) < h.r + 0.4) hgSwing(p.x, p.z, t, 0.3 * (t.w === 'shield' ? 0.55 : 1) * chInd(e).bu, e); } }

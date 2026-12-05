@@ -6594,7 +6594,7 @@ function ktFlip(B, team, byU) {
   }
   showBanner(team === 'blue' ? '拠点を確保' : '拠点が落ちた', B.label || ''); bannerTimer = 2.4;
   { const og = B.gar; if (og && og.team !== team && og.st !== 'gone') { const H = ktMed(og.team, B.x, B.z) || ktSup(og.team, B.x, B.z); og.role = 'det'; og.kind = 'inf'; og.base = null; B.gar = null; if (H) ktOrder(og, 'go', H.x, H.z, { B: H }); } }
-  if (byU && byU.team === team && !B.hq) ktLeaveGar(byU, B);
+  if (!B.hq && !ktResGar(team, B) && byU && byU.team === team) ktLeaveGar(byU, B, true);   // 控えが残っていれば本陣から守備が来る。尽きていれば取った隊から数名が残る
   if (B.hq) {
     if (!KT.done) {
       KT.done = true;
@@ -6603,15 +6603,16 @@ function ktFlip(B, team, byU) {
     }
   }
 }
-function ktLeaveGar(U, B) {
+function ktLeaveGar(U, B, few) {
   if (!U || !B) return;
   if (U.role === 'det') { ktDetArrive(U, B); return; }
+  if (few) { ktFewGar(U, B); return; }
   const need = 30, take = [];
   for (const o of U.mem) { if (o.alive && !o.named && !o.real && !o.ktW && take.length < need) take.push(o); }
   if (take.length < 8 || U.mem.filter(o => o.alive).length - take.length < 20) { if (take.length >= 8 && U.mem.filter(o => o.alive).length - take.length < 20) take.length = Math.max(0, U.mem.filter(o => o.alive).length - 20); if (take.length < 8) return; }
-  const G = { name: B.label + ' 守備', team: U.team, x: B.x, z: B.z, tx: B.x, tz: B.z, fx: 0, fz: U.team === 'blue' ? 1 : -1, n: take.length, n0: take.length, mem: take, mor: 100, st: 'hold', lead: null, names: [], kind: 'gar', role: 'gar', base: B, sp: 1.1, fm: 'hou', af: 0.2, cols: 8, hitBy: new Set(), reg: U.reg, flag: null, rT: 0, dis: 0, goT: 1e9 };
+  const G = { name: ktHubName(B) + ' 守備', team: U.team, x: B.x, z: B.z, tx: B.x, tz: B.z, fx: 0, fz: U.team === 'blue' ? 1 : -1, n: take.length, n0: take.length, mem: take, mor: 100, st: 'hold', lead: null, names: [], kind: 'gar', role: 'gar', base: B, sp: 1.1, fm: 'hou', af: 0.2, cols: 8, hitBy: new Set(), reg: U.reg, flag: null, rT: 0, dis: 0, goT: 1e9 };
   for (const o of take) { o.U = G; const i = U.mem.indexOf(o); if (i >= 0) U.mem.splice(i, 1); }
-  (U.team === 'blue' ? HG.UB : HG.UO).push(G); B.gar = G; hgSlotAll(G);
+  (U.team === 'blue' ? HG.UB : HG.UO).push(G); B.gar = G; ktChief(G); hgSlotAll(G);
   if (U.ord && U.ord.B === B) U.ord = null;
 }
 function ktPickW(U) {
@@ -6651,7 +6652,7 @@ function ktStart() {
   KT.on = true; HG.on = true; hgReset(); hgLook(); ktLook(); ktClear();
   HG.cap = 4200; CFG.maxBodies = Math.max(CFG.maxBodies || 0, 5000);
   HG.lkB = hgLooks('blue'); HG.lkO = hgLooks('orange'); HG.W = hgWeapons(HG.cap, 80);
-  KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0;
+  KT.res = null; KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0;
   // —— 拠点 —— 日本 9（本陣＋8）、中国 10（本陣＋9）。位置は地面の道・踏み固めと同じ KT_CAMPS
   for (const C of KT_CAMPS) ktMkCamp(C[0], C[1], C[2], C[3], !!C[4], C[5], C[6]);
   const mixBal = { sh: 0.22, sp: 0.43, ng: 0.15, bow: 0.20 };
@@ -6687,7 +6688,7 @@ function ktStart() {
   miya.lk = 'sec4'; miya.lead = ktMk('sec4', miya, 0, -10); miya.names = [ktMk('sec3', miya, 4, -8)].filter(Boolean);
   // 守備（非本陣 8×30）
   for (const B of KT.bases) if (B.team === 'blue' && !B.hq) {
-    const G = ktUnit(B.label + ' 守備', 'blue', B.x, B.z, 30, mixBal, { role: 'gar', kind: 'gar' });
+    const G = ktUnit(ktHubName(B) + ' 守備', 'blue', B.x, B.z, 30, mixBal, { role: 'gar', kind: 'gar' });
     G.base = B; B.gar = G; G.st = 'hold'; G.tx = B.x; G.tz = B.z; G.fm = 'hou';
   }
   // 中国
@@ -6700,7 +6701,7 @@ function ktStart() {
   const fas = ktUnit('中国軍 機動隊', 'orange', 0, 70, 170, mixCnFa, { role: 'fast', sp: 1.38 }); hgMkCn(fas, '機動 隊長', false, 7); KT.fastU = fas;
   const med = ktUnit('中国軍 輜重', 'orange', 0, 130, 130, mixCnMd, { role: 'supply', reg: true }); hgMkCn(med, '輜重 隊長', false, 8);
   for (const B of KT.bases) if (B.team === 'orange' && !B.hq) {
-    const G = ktUnit(B.label + ' 守備', 'orange', B.x, B.z, 30, mixCnSp, { role: 'gar', kind: 'gar', reg: true });
+    const G = ktUnit(ktHubName(B) + ' 守備', 'orange', B.x, B.z, 30, mixCnSp, { role: 'gar', kind: 'gar', reg: true });
     G.base = B; B.gar = G; G.st = 'hold'; G.tx = B.x; G.tz = B.z; G.fm = 'hou';
   }
   // 篠原（本陣所属だが開幕は使者）
@@ -6996,6 +6997,39 @@ function ktZhO(U, key) { const e = U && U.lead; if (!e || !isUp(e)) return false
 function ktLk(U, key) { if (!U) return null; const ks = [U.lk].concat((U.names || []).map(e => e && e.hgK)); for (const k of ks) if (k && KT_ORD[k] && KT_ORD[k][key] && HG.by[k] && isUp(HG.by[k])) return k; return null; }
 function ktOrder(U, k, x, z, extra) { if (k === 'go' && ktField(U)) { const L = U.team === 'blue' ? HG.UB : HG.UO, i = L.indexOf(U); x += ((i % 5) - 2) * 15; z += (((i / 5) | 0) % 2) * (U.team === 'blue' ? -10 : 10); } U.ord = Object.assign({ k, x, z, t: HG.t }, extra || {}); U.hunt = extra && extra.B || null; }
 // 隊から何人かを割いて、拠点へ送る（隊そのものは持ち場に残る）
+// 控えが尽きたあと：拠点を取った隊から4〜8名（うち1名は拠点兵長）が残って守備になる。隊は残りで進む
+function ktFewGar(U, B) {
+  const A = U.mem.filter(o => o.alive && !o.named && !o.real && !o.ktW), n = Math.max(4, Math.min(8, Math.round(A.length * 0.15)));
+  if (A.length < n + 4) return;
+  A.sort((a, b) => Math.hypot(a.x - B.x, a.z - B.z) - Math.hypot(b.x - B.x, b.z - B.z)); const take = A.slice(0, n);
+  const G = { name: ktHubName(B) + ' 守備', team: U.team, x: B.x, z: B.z, tx: B.x, tz: B.z, fx: 0, fz: U.team === 'blue' ? 1 : -1, n, n0: n, mem: take, mor: 100, st: 'hold', lead: null, names: [], kind: 'gar', role: 'gar', base: B, sp: 1.1, fm: 'hou', af: 0.2, cols: 4, hitBy: new Set(), reg: U.reg, flag: null, rT: 0, dis: 0, goT: 1e9 };
+  for (const o of take) { o.U = G; const i = U.mem.indexOf(o); if (i >= 0) U.mem.splice(i, 1); }
+  (U.team === 'blue' ? HG.UB : HG.UO).push(G); B.gar = G; ktChief(G); hgSlotAll(G); hgSlotAll(U);
+  (KT.garLog = KT.garLog || []).push([Math.round(HG.t), B.id || B.label, U.team, 'few', n]);
+  if (U.ord && U.ord.B === B) U.ord = null;
+}
+// 控えがあるうち：取った拠点へ本陣の控えから守備を出す（開幕の人数に含まれる分だけ）
+function ktResGar(team, B) {
+  const R = ktResInit(), blue = team === 'blue', HU = (blue ? HG.UB : HG.UO).find(U => U.role === 'hq' && U.st !== 'gone');
+  if (!HU || !(R[team] > 0)) return false;
+  const k = Math.min(R[team], 16, HG.cap - HG.px.length); if (k < 1) return false;
+  const x0 = HU.hx0 != null ? HU.hx0 : HU.x, z0 = (HU.hz0 != null ? HU.hz0 : HU.z) + (blue ? -14 : 14);
+  const D = { name: ktHubName(B) + ' 援軍', team, x: x0, z: z0, tx: B.x, tz: B.z, fx: HU.fx, fz: HU.fz, n: k, n0: k, mem: [], mor: 100, st: 'march', lead: null, lk: null, names: [], rT: 0, af: 0.2, kind: 'inf', goT: 0, dis: 0, hitBy: new Set(), sp: 1.15, rotT: 4, fm: 'chou', role: 'det', from: HU, reg: HU.reg, flag: null, cols: 6, up: k, resGar: B };
+  (blue ? HG.UB : HG.UO).push(D);
+  for (let i = 0; i < k; i++) { const o = hgAdd(D, x0 + rand(-6, 6), z0 + rand(-4, 4), Math.random() < 0.25); if (o) { o.x = x0 + rand(-6, 6); o.z = z0 + rand(-4, 4); R[team]--; } }
+  if (!D.mem.length) { D.st = 'gone'; return false; }
+  D.n = D.n0 = D.up = D.mem.length; hgSlotAll(D); ktOrder(D, 'go', B.x, B.z, { B }); B.helpT = HG.t + 24;
+  (KT.garLog = KT.garLog || []).push([Math.round(HG.t), B.id || B.label, team, 'res', D.mem.length]); KT.dets = (KT.dets || 0) + 1; return true;
+}
+// 拠点兵長：守備の中から一人（弓の者を優先）。倒れたら次の者が継ぐ
+function ktHubName(B) { return String(B.label || '拠点').replace(/^(中国|日本)\s*/, ''); }   // 拠点を取った側の守備の名前に、元の持ち主の国名を残さない
+function ktChief(G) { if (!G || G.st === 'gone') return null; if (G.chief && G.chief.alive && G.chief.U === G) return G.chief; const A = G.mem.filter(o => o.alive && !o.named && !o.ktW); if (!A.length) return null; const o = A.find(q => q.arch) || A.find(q => q.w !== 'shield') || A[0]; o.kkCh = true; G.chief = o; return o; }
+function ktGarTag(t) { const o = t && t.hgO, U = o && o.U; if (!U || U.role !== 'gar' || !U.base || U.st === 'gone') return ''; return o.kkCh && U.chief === o ? '拠点兵長' : '拠点兵'; }
+function ktGarTick() {
+  if ((KT.tgT = (KT.tgT || 0) - 1) > 0) return; KT.tgT = 15;
+  for (const L of [HG.UB, HG.UO]) for (const U of L) if (U.role === 'gar' && U.base && U.st !== 'gone') ktChief(U);
+  for (const e of HG.rl) { const t = ktGarTag(e) || null; if (e.kkTag !== t) { e.kkTag = t; e.tagKey = null; } }
+}
 function ktDetach(U, B, n) {
   const pool = U.mem.filter(o => o.alive && !o.named && !o.real && !o.ktW);
   const k = Math.min(Math.round(n), pool.length - 20); if (k < 6) return null;
@@ -7110,7 +7144,7 @@ function ktBody(F) { const n = F.up || (F.mem ? F.mem.length : 20); if (F.fm ===
 function ktDetArrive(D, B) {
   if (B.team !== D.team) return;   // 敵の拠点：そのまま居座って取りにかかる（取れたら守備になる）
   if (B.gar && B.gar !== D && B.gar.st !== 'gone' && B.gar.team === D.team) ktMerge(D, B.gar);
-  else { KT.merges = (KT.merges || 0) + 1; (KT.mergeLog = KT.mergeLog || []).push([Math.round(HG.t), D.name, B.label + '（新しい守備）', D.mem.filter(o => o.alive).length]); D.role = 'gar'; D.kind = 'gar'; D.base = B; B.gar = D; D.name = B.label + ' 守備'; D.fm = 'hou'; D.ord = null; hgSlotAll(D); }
+  else { KT.merges = (KT.merges || 0) + 1; (KT.mergeLog = KT.mergeLog || []).push([Math.round(HG.t), D.name, B.label + '（新しい守備）', D.mem.filter(o => o.alive).length]); D.role = 'gar'; D.kind = 'gar'; D.base = B; B.gar = D; D.name = ktHubName(B) + ' 守備'; D.fm = 'hou'; D.ord = null; ktChief(D); hgSlotAll(D); }
 }
 function ktNeedHelp(B) {
   const pr = ktPres(B), foe = B.team === 'blue' ? pr.o : pr.b;
@@ -7211,10 +7245,20 @@ function ktBrain(dt) {
   }
 }
 // 本陣：控えを拠点へ。救護と本陣の数だけ兵が戻ってくる（補充）
+// 本陣の控え（補充）：開幕の人数に最初から含まれる決まった数だけ。10秒ごとに本陣へ出て、援軍・拠点の守備に回る（新しく増えない・知らせない）
+const KT_RES_K = 0.12;
+function ktResInit() { if (KT.res) return KT.res; if (!HG.B.length || !HG.O.length) return { blue: 0, orange: 0 }; const nb = HG.B.filter(o => o.alive).length, no = HG.O.filter(o => o.alive).length; KT.res = { blue: Math.round(nb * KT_RES_K), orange: Math.round(no * KT_RES_K) }; KT.res0 = { blue: KT.res.blue, orange: KT.res.orange }; return KT.res; }
+function ktReserve(U, medN) {
+  const blue = U.team === 'blue', R = ktResInit();
+  if ((U.reT2 || 0) >= HG.t) return; U.reT2 = HG.t + 10;
+  const k = Math.min(1 + Math.round(medN * 0.5), HG.cap - HG.px.length, R[U.team]); if (k <= 0) return;
+  for (let i = 0; i < k; i++) { const o = hgAdd(U, U.hx0 + rand(-6, 6), U.hz0 + rand(-6, 6), Math.random() < 0.25); if (o) { o.x = U.hx0 + rand(-6, 6); o.z = U.hz0 + (blue ? -14 : 14) + rand(-3, 3); R[U.team]--; KT.reinf = (KT.reinf || 0) + 1; } }
+  { const W = HG.W, N = HG.wn; if (W && W.yumi.count < N.bow) W.yumi.count = N.bow; } hgSlotAll(U);
+}
 function need0(U) { return (KT.bases || []).some(B => B.team === U.team && !B.hq && ktNeedHelp(B) && (B.helpT || 0) < HG.t); }
 function ktHqThink(U) {
   const blue = U.team === 'blue', medN = ktOwnMedical(U.team);
-  if ((U.reT2 || 0) < HG.t) { U.reT2 = HG.t + 10; const k = Math.min(1 + Math.round(medN * 0.5), HG.cap - HG.px.length); for (let i = 0; i < k; i++) { const o = hgAdd(U, U.hx0 + rand(-6, 6), U.hz0 + rand(-6, 6), Math.random() < 0.25); if (o) { o.x = U.hx0 + rand(-6, 6); o.z = U.hz0 + (blue ? -14 : 14) + rand(-3, 3); KT.reinf = (KT.reinf || 0) + 1; } } { const W = HG.W, N = HG.wn; if (W && W.yumi.count < N.bow) W.yumi.count = N.bow; } hgSlotAll(U); }
+  ktReserve(U, medN);
   if ((U.sendT || 0) > HG.t || U.up < 90) return;
   if (!need0(U) && U.up < 160) return;
   const need = (KT.bases || []).filter(B => B.team === U.team && !B.hq && ktNeedHelp(B) && (B.helpT || 0) < HG.t).sort((a, b) => Math.hypot(a.x - U.x, a.z - U.z) - Math.hypot(b.x - U.x, b.z - U.z))[0];
@@ -7235,7 +7279,8 @@ function ktSquadRows(t, L0) {
     const subs = U.team === 'orange' ? '' : (U.names || []).filter(e => e && e !== le && e !== U.lead).map(e => ttl(e, U) + (isUp(e) ? '' : '（倒）')).join('・');
     rows.push({ name: U.name, lead, subs, up, n0, st: st(U) });
   }
-  if (dets.k) rows.push({ name: '援軍（' + dets.k + '隊、移動中）', lead: '', subs: '', up: dets.up, n0: dets.n, st: '' });
+  if (KT.on && L === (t === 'blue' ? HG.UB : HG.UO)) { const R = ktResInit(), R0 = KT.res0 || R; rows.push({ name: '援軍（本陣の控え）', lead: '', subs: '', up: R[t], n0: R0[t], st: R[t] > 0 ? '' : '尽きた' }); }
+  if (dets.k) rows.push({ name: '移動中の援軍（' + dets.k + '隊）', lead: '', subs: '', up: dets.up, n0: dets.n, st: '' });
   if (gar.k) rows.push({ name: '拠点守備（' + gar.k + '隊）', lead: '', subs: '', up: gar.up, n0: gar.n, st: '' });
   return rows;
 }
@@ -7284,18 +7329,18 @@ function ktBasesTick(dt) {
 function ktTickPal(dt) { if (typeof hgPalTick === 'function') hgPalTick(dt); }
 function ktHudTick() {
   const el = ktHud(); if (!el) return;
-  const bc = ktBaseCounts(), c = HG.cnt || (typeof hgCounts === 'function' ? hgCounts() : { b: '?', o: '?' });
+  const bc = ktBaseCounts(), c = HG.cnt || (typeof hgCounts === 'function' ? hgCounts() : { b: '?', o: '?' }), R = ktResInit();
   const ph = KT.ph === 'battle' ? '' : '（開幕）';
   for (const id of ['hpbox', 'stats', 'wavebox']) { const e = $(id); if (e && e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; }   // 拠点の野は一枚の表だけ（古い体力・撃破数・時計は出さない）
   { const st = $('subtitle'); document.documentElement.classList.toggle('ktsub', !!(st && +getComputedStyle(st).opacity > 0.05)); }   // 台詞の字幕が出ている間は、狙った兵の札を隠す（重ならない）
   const hp = Math.max(0, Math.round(player.hp)), hpc = hp > 50 ? '#9fe0a0' : hp > 25 ? '#ffd27a' : '#ff8a7a';
-  const html = `<b>拠点争奪の野</b>${ph}　殿の体力 <b style="color:${hpc}">${hp}</b>　撃破 ${player.kills || 0}<br>拠点 日本 <b>${bc.b}</b>　／　中国 <b>${bc.o}</b><br>兵 日本 ${c.b}（${c.capB || 0}隊）　／　中国 ${c.o}（${c.capO || 0}隊）`;
+  const html = `<b>拠点争奪の野</b>${ph}　殿の体力 <b style="color:${hpc}">${hp}</b>　撃破 ${player.kills || 0}<br>拠点 日本 <b>${bc.b}</b>　／　中国 <b>${bc.o}</b><br>兵 日本 ${c.b + R.blue}（${c.capB || 0}隊・控え${R.blue}）　／　中国 ${c.o + R.orange}（${c.capO || 0}隊・控え${R.orange}）<br>倒れた 日本 ${HG.lostB || 0}　／　中国 ${HG.lostO || 0}`;
   if (el._h !== html) { el._h = html; el.innerHTML = html; }
   el.style.display = 'block';
 }
 function ktPost(dt) {
   if (!KT.on || state !== 'play') return;
-  ktOpen(dt); ktTickPal(dt);
+  ktOpen(dt); ktTickPal(dt); ktGarTick();
   // 使者の後をついていっても、敵の本陣の盾の列には入らない（開幕のあいだ、やわらかく押し戻す）
   if (KT.ph === 'walk' || KT.ph === 'talk' || KT.ph === 'volley' || KT.ph === 'rush') {
     const lim = 112, p = player.pos;
@@ -7763,7 +7808,8 @@ function hgCmdText(U) { if (!U) return ''; if (U.mergedTo) return cnForceJp(U.me
 function hgHoverHtml(t, pic) { const U = hgUnitOf(t), dead = t.state === 'down' || (t.hgO && !t.hgO.alive);
   const col = t.team === 'blue' ? '#7cc0ff' : '#ffa040', name = (t.prof && t.prof.name) || (t.hgO && t.hgO.medic ? '医務班' : '') || t.ukTag || '侍女';
   const hp = t.hgO ? t.hgO.hp : t.hp, hpMax = t.hgO ? (t.hgO.hpMax || 5) : (t.hpMax || 5);
-  return (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${col}">${hgCmdText(U)}</u><b>${name}</b>` + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, (hp || 0) / (hpMax || 5) * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`); }
+  const gt = (typeof KT !== 'undefined' && KT.on) ? ktGarTag(t) : '';
+  return (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${col}">${hgCmdText(U)}${gt ? '・' + gt : ''}</u><b>${name}</b>` + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, (hp || 0) / (hpMax || 5) * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`); }
 function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.prof = p.team === 'orange' ? { name: ks2Name('cn'), pers: '冷静', cm: 158, vv: 1 } : makeProfile();
   const pr = p.prof;
   return { hgFake: 1, hgO: p, hgU: p.U, state: p.alive ? 'idle' : 'down', team: p.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: p.arch ? 'archer' : 'mob', hp: p.hp, hpMax: p.hpMax || 5, figH: p.ride ? 2.4 : 1.65, s: { position: new V3(p.x, 0, p.z) }, baseY: 0, crouch: 0, ukTag: p.medic ? '医務班 ' + pr.name : undefined }; }
@@ -7786,7 +7832,10 @@ function hgHurt(o, dmg, byPlayer, from) { if (!o.alive) return; if (o.tank) { hg
 function hgDie(o, realBody) { if (o.chasing != null) hgChaseDrop(o); o.alive = false; o.hp = 0; o.ry = rand(0, 6.28); o.dI = realBody ? -2 : -1; if (!realBody && HG.dg) { const k = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(k); if (!L) HG.dg.set(k, L = []); L.push(o); } if (o.team === 'blue') HG.lostB++; else HG.lostO++; const U = o.U; U.mor = Math.max(0, U.mor - 70 / U.n * chUnit(U).mr); U.dead = (U.dead || 0) + 1; }
 // ---- 群れの一人ずつ（毎フレーム一部だけ） ----
 //  打ち込みの結果：当たり／外れ・受け・盾・かわし（見える反応。血は出さない）
-function hgSwing(ax, az, e, p) { if (!e || !e.alive) return; if (e.real) { if (isUp(e.real) && meleeParried(e.real, null, ax, az)) return; if (Math.random() < p) hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
+// 遠くの戦い：殿から離れた群れどうしは近くの（実体化した兵がいる）戦いより倒れにくかった（実測で約3倍の差）。拠点の野では遠くの命中率を少し上げて揃える（2.2倍では逆に遠くが5倍死にすぎた）
+const HG_FAR_R2 = 70 * 70, HG_FAR_K = 1.3;
+function hgFarK(e) { if (typeof KT === 'undefined' || !KT.on || !e || e.real) return 1; const pp = player.pos; return (e.x - pp.x) ** 2 + (e.z - pp.z) ** 2 > HG_FAR_R2 ? HG_FAR_K : 1; }
+function hgSwing(ax, az, e, p) { if (!e || !e.alive) return; p *= hgFarK(e); if (e.real) { if (isUp(e.real) && meleeParried(e.real, null, ax, az)) return; if (Math.random() < p) hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
   const r = Math.random(); if (r < p) { hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
   const front = (e.hx * (ax - e.x) + e.hz * (az - e.z)) > 0, k = e.w === 'shield' && front ? 'block' : r < p + 0.33 ? (e.arch ? 'dodge' : 'parry') : r < p + 0.58 ? 'dodge' : null; if (!k) return;
   e.re = k; e.reT = 0.35; e.reS = Math.random() < 0.5 ? 1 : -1; const pp = player.pos; if (k !== 'dodge' && (e.x - pp.x) ** 2 + (e.z - pp.z) ** 2 < 900) { const q = new V3(e.x, 1.1, e.z); if (sfxGate(q, 30)) { if (k === 'block') Sfx.thunkAt(q, true); else if (Sfx.clashAt) Sfx.clashAt(q); } } }
@@ -7904,7 +7953,7 @@ function hgSep(A) {
 function hgGong(U, drum) { const q = new V3(U.x, 2, U.z); if (!sfxGate(q, 160)) return; const o = Sfx.at(q, 160, 1.2); if (!o) return; if (drum) { Sfx.tone('sine', 95, 48, 0.28, 0.55, 0, o); Sfx.noiseBurst(0.07, 'lowpass', 320, 90, 0.35, 1, 0, o); } else { Sfx.tone('sine', 210, 176, 1.8, 0.4, 0, o); Sfx.tone('triangle', 318, 290, 1.3, 0.16, 0, o); Sfx.noiseBurst(0.12, 'bandpass', 1400, 700, 0.12, 2, 0, o); } }
 //  盾：前から来る矢・刃・ブーメランを受ける。盾持ちのいる隊は、その陰の弓も守られる
 function hgShF(t, x, z) { const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz) || 1; if (t.w === 'shield' && (t.hx * dx + t.hz * dz) / d > 0.1) return 0.3; const U = t.U; if (U.team === 'blue' && U.shUp > 3 && (U.fx * dx + U.fz * dz) / d > 0.3) return t.arch ? 0.6 : 0.8; return 1; }
-function hgRangedHit(t, p, x, z) { if (!t || !t.alive) return false; const f = hgShF(t, x, z) * (HG_FM[t.U.fm] || HG_FM.yoko).arr; if (Math.random() < p * f) { hgHurt(t, 1, false, new V3(x, 0, z)); if (typeof hgStickOn === 'function') hgStickOn(t, x, 1.4, z); const last = HG.tr[HG.tr.length - 1]; if (last && last.t === 0) { last.hitO = t; last.stick = false; } return true; } return false; }
+function hgRangedHit(t, p, x, z) { if (!t || !t.alive) return false; p *= hgFarK(t); const f = hgShF(t, x, z) * (HG_FM[t.U.fm] || HG_FM.yoko).arr; if (Math.random() < p * f) { hgHurt(t, 1, false, new V3(x, 0, z)); if (typeof hgStickOn === 'function') hgStickOn(t, x, 1.4, z); const last = HG.tr[HG.tr.length - 1]; if (last && last.t === 0) { last.hitO = t; last.stick = false; } return true; } return false; }
 //  投げナイフ・ブーメラン（王から見える範囲だけ形を飛ばす。ブーメランは弧を描いて戻ってくる）
 function hgThrow(x, z, t, kind, src) { const pp = player.pos, tx = t === player ? pp.x : t.x, tz = t === player ? pp.z : t.z, p = kind === 'knife' ? 0.14 : 0.12, vis = HG.tr.length < (LITE ? 90 : 190) && (x - pp.x) ** 2 + (z - pp.z) ** 2 < 150 * 150;
   const hit = () => { if (t === player) { if (state === 'play' && Math.hypot(pp.x - tx, pp.z - tz) < 2.5 && Math.random() < 0.35) { hurtPlayer(kind === 'knife' ? 4 : 5); popup(kind === 'knife' ? '投げナイフが当たった！' : 'ブーメランが当たった！'); } return; }
@@ -14502,6 +14551,8 @@ function npcKnifeFetch(e, dt) {
 let builtStage = null, stageName = 'plains', atkMode = false, builtAtk = false;
 // v9：櫃・城の「守る／攻める」。攻める：青組（殿の側）が攻め手、橙組が守り手
 const MODE_STAGES = ['fort', 'castle', 'hasumi'];
+// 外した面（コードは残す。戻すときはここから消して index.html のボタンを戻す）
+const STAGE_OFF = new Set(['snow', 'nightRaid', 'island']);
 const FORT = { atk: false, hold: 0, won: false, t: 0 };
 const DEF = () => CASTLE.on ? CD() : FORT.atk ? 'orange' : 'blue', ATK = () => CASTLE.on ? CA() : FORT.atk ? 'blue' : 'orange';   // 守り手・攻め手の組
 let stageModes = { fort: 'def', castle: 'def', hasumi: 'def' };
@@ -34055,7 +34106,7 @@ function synthWalk(g) {
   } catch (err) { return null; }
   return { key: 'walk_side', seq: [0, 1, 2, 3, 4, 5], n: 6, steps: 2, contact: 0, frs };
 }
-const ASSET_V = '20261205f';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
+const ASSET_V = '20261205g';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
 function loadFrames(done) {
   const meta = window.FRAME_META || {}, data = window.FRAME_DATA || {};
   const useFiles = /^https?:/.test(location.protocol), loader = new THREE.TextureLoader();
@@ -35977,6 +36028,7 @@ function tidyEnemyTag(e) {
 function tagLabel(e) {
   const p = (e.prof && e.prof.name || '').split(' '), nm = p.length >= 2 ? p.slice(0, -2).concat(p.slice(-2).join('')).join(' ') : (e.prof && e.prof.name);
   if (e.seated && PLANE.intro) return nm;   // 奇襲の前：乗客として名前だけ
+  if (e.kkTag) return e.kkTag;
   const tidy = tidyEnemyTag(e); if (tidy) return tidy;
   if (e.ukTag) return cnForceJp(e.ukTag);
   if (KS2.on && e.ks2) return ks2TagPre(e) + ' ' + nm;
@@ -36001,7 +36053,7 @@ function updateTags() {
     if (e.tag) e.tag.visible = false;
     if (e.state === 'down') continue;
     const d = Math.hypot(e.s.position.x - camera.position.x, e.s.position.z - camera.position.z);
-    if (d < TAG_R && (e.sq || e.runner || e.saiRunner || e.medic || e.ojou || e.ukTag || (KS2.on && e.ks2 && !e.ks2Gave && !e.ks2Hid))) tagNear.push([d, e]);
+    if (d < TAG_R && (e.kkTag || e.sq || e.runner || e.saiRunner || e.medic || e.ojou || e.ukTag || (KS2.on && e.ks2 && !e.ks2Gave && !e.ks2Hid))) tagNear.push([d, e]);
   }
   tagNear.sort((a, b) => a[0] - b[0]);
   if (UK.on) { const n = tagNear.findIndex(t => t[0] > UK_TAG_R); if (n >= 0) tagNear.length = n; if (tagNear.length > 4) tagNear.length = 4; }   // 英国淑女編：近い 4 人だけ（遠くの名札は重なるので出さない）
@@ -43302,6 +43354,7 @@ function battleCounts() {
   if (UK4.on) { const c = uk4Counts(); return { ally: c.ally, foe: c.foe }; }
   if (UK3.on) { const c = uk3Counts(); return { ally: c.ally, foe: c.foe }; }
   if (UK2.on) { const c = uk2Counts(); return { ally: c.ally, foe: c.foe }; }
+  if (typeof KT !== 'undefined' && KT.on && HG.B) { const c = hgCounts(), R = ktResInit(); return { ally: c.b + R.blue + (player.hp > 0 ? 1 : 0), foe: c.o + R.orange, note: (player.hp > 0 ? '味方に殿を含む・' : '') + '本陣の控えを含む' }; }   // 拠点の野：本陣の控えも開幕から数に入れる
   return { ally: livingHead('blue') + (player.hp > 0 ? 1 : 0), foe: (wave.toSpawn || 0) + livingHead('orange'), note: player.hp > 0 ? '味方に殿を含む' : '' };
 }
 function rkCountLine() { const c = battleCounts(); return `味方 ${c.ally}　／　敵 ${c.foe}`; }
@@ -46134,8 +46187,8 @@ let fixTap = 0;
 }
 // ステージ選択（タイトル画面）
 const STAGE_Q = (location.search.match(/[?&]stage=(\w+)/) || [])[1];
-if (STAGE_Q && STAGES[STAGE_Q]) stageName = STAGE_Q;
-if (!STAGES[stageName]) stageName = 'plains';
+if (STAGE_Q && STAGES[STAGE_Q] && !STAGE_OFF.has(STAGE_Q)) stageName = STAGE_Q;
+if (!STAGES[stageName] || STAGE_OFF.has(stageName)) stageName = 'plains';
 function selectStage(name) {
   stageName = name; try { localStorage.setItem('onna_stage', name); } catch (e) {}
   for (const b of document.querySelectorAll('#stagesel button[data-st], #lifesel button')) b.classList.toggle('on', b.dataset.st === name);

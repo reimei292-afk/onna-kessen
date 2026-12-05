@@ -7485,7 +7485,7 @@ function kkBuild() {
 function kkLook() { scene.fog.near = 120; scene.fog.far = 640; scene.background.setHex(0xc4d4de); sun.intensity = 1.1; ambL.intensity = 0.85; }
 // ---- 九重谷：開始・部隊 ----
 function kkB(id) { return (KT.bases || []).find(B => B.id === id); }
-function kkChief(G) { if (!G || G.st === 'gone') return null; const A = G.mem.filter(o => o.alive && !o.named && !o.ktW); if (!A.length) return null; const o = A.find(q => !q.arch && q.w !== 'shield') || A[0]; o.kkCh = true; G.chief = o; return o; }
+function kkChief(G) { if (!G || G.st === 'gone') return null; const A = G.mem.filter(o => o.alive && !o.named && !o.ktW); if (!A.length) return null; const o = A.find(q => q.arch) || A.find(q => q.w !== 'shield') || A[0]; o.kkCh = true; G.chief = o; return o; }
 function kkGarUnit(B, team, n, mix, extra) {
   const G = ktUnit(B.label + ' 守備', team, B.x, B.z, n, mix, Object.assign({ role: 'gar', kind: 'gar', reg: team === 'orange' }, extra || {}));
   G.base = B; B.gar = G; G.st = 'hold'; G.tx = B.x; G.tz = B.z; G.fm = 'hou'; hgSlotAll(G); kkChief(G); return G;
@@ -7582,7 +7582,7 @@ function kkBasesTick(dt) {
       continue;
     }
     if (B.team === 'none') {
-      const t = pr.b >= 4 && pr.o === 0 ? 'blue' : pr.o >= 4 && pr.b === 0 ? 'orange' : null;
+      const t = pr.b >= 4 && pr.b >= pr.o * 3 ? 'blue' : pr.o >= 4 && pr.o >= pr.b * 3 ? 'orange' : null;
       if (t && t === B.occW) B.occT += dt; else { B.occW = t; B.occT = 0; }
       if (t && B.occT >= 3) { const L = t === 'blue' ? HG.UB : HG.UO; const by = L.filter(U => U.st !== 'gone' && U.role !== 'gar' && U.role !== 'hq' && U.mem.some(o => o.alive)).sort((a, b) => Math.hypot(a.x - B.x, a.z - B.z) - Math.hypot(b.x - B.x, b.z - B.z))[0]; if (by && Math.hypot(by.x - B.x, by.z - B.z) < B.r + 40) kkOccupy(B, t, by); else B.occT = 0; }
       continue;
@@ -8114,7 +8114,7 @@ function hgHurt(o, dmg, byPlayer, from) { if (!o.alive) return; if (o.tank) { hg
 function hgDie(o, realBody) { if (o.chasing != null) hgChaseDrop(o); o.alive = false; o.hp = 0; o.ry = rand(0, 6.28); o.dI = realBody ? -2 : -1; if (!realBody && HG.dg) { const k = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(k); if (!L) HG.dg.set(k, L = []); L.push(o); } if (o.team === 'blue') HG.lostB++; else HG.lostO++; const U = o.U; U.mor = Math.max(0, U.mor - 70 / U.n * chUnit(U).mr); U.dead = (U.dead || 0) + 1; }
 // ---- 群れの一人ずつ（毎フレーム一部だけ） ----
 //  打ち込みの結果：当たり／外れ・受け・盾・かわし（見える反応。血は出さない）
-function hgSwing(ax, az, e, p) { if (!e || !e.alive) return; if (e.real) { if (isUp(e.real) && meleeParried(e.real, null, ax, az)) return; if (Math.random() < p) hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
+function hgSwing(ax, az, e, p) { if (!e || !e.alive) return; if (KT.on && KT.kk) p *= 2.4;   // 九重谷：拠点を落とすには守りを討つしかないので、打ち合いを少し重く if (e.real) { if (isUp(e.real) && meleeParried(e.real, null, ax, az)) return; if (Math.random() < p) hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
   const r = Math.random(); if (r < p) { hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
   const front = (e.hx * (ax - e.x) + e.hz * (az - e.z)) > 0, k = e.w === 'shield' && front ? 'block' : r < p + 0.33 ? (e.arch ? 'dodge' : 'parry') : r < p + 0.58 ? 'dodge' : null; if (!k) return;
   e.re = k; e.reT = 0.35; e.reS = Math.random() < 0.5 ? 1 : -1; const pp = player.pos; if (k !== 'dodge' && (e.x - pp.x) ** 2 + (e.z - pp.z) ** 2 < 900) { const q = new V3(e.x, 1.1, e.z); if (sfxGate(q, 30)) { if (k === 'block') Sfx.thunkAt(q, true); else if (Sfx.clashAt) Sfx.clashAt(q); } } }
@@ -8232,7 +8232,7 @@ function hgSep(A) {
 function hgGong(U, drum) { const q = new V3(U.x, 2, U.z); if (!sfxGate(q, 160)) return; const o = Sfx.at(q, 160, 1.2); if (!o) return; if (drum) { Sfx.tone('sine', 95, 48, 0.28, 0.55, 0, o); Sfx.noiseBurst(0.07, 'lowpass', 320, 90, 0.35, 1, 0, o); } else { Sfx.tone('sine', 210, 176, 1.8, 0.4, 0, o); Sfx.tone('triangle', 318, 290, 1.3, 0.16, 0, o); Sfx.noiseBurst(0.12, 'bandpass', 1400, 700, 0.12, 2, 0, o); } }
 //  盾：前から来る矢・刃・ブーメランを受ける。盾持ちのいる隊は、その陰の弓も守られる
 function hgShF(t, x, z) { const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz) || 1; if (t.w === 'shield' && (t.hx * dx + t.hz * dz) / d > 0.1) return 0.3; const U = t.U; if (U.team === 'blue' && U.shUp > 3 && (U.fx * dx + U.fz * dz) / d > 0.3) return t.arch ? 0.6 : 0.8; return 1; }
-function hgRangedHit(t, p, x, z) { if (!t || !t.alive) return false; const f = hgShF(t, x, z) * (HG_FM[t.U.fm] || HG_FM.yoko).arr; if (Math.random() < p * f) { hgHurt(t, 1, false, new V3(x, 0, z)); if (typeof hgStickOn === 'function') hgStickOn(t, x, 1.4, z); const last = HG.tr[HG.tr.length - 1]; if (last && last.t === 0) { last.hitO = t; last.stick = false; } return true; } return false; }
+function hgRangedHit(t, p, x, z) { if (!t || !t.alive) return false; if (KT.on && KT.kk) p *= 1.8; const f = hgShF(t, x, z) * (HG_FM[t.U.fm] || HG_FM.yoko).arr; if (Math.random() < p * f) { hgHurt(t, 1, false, new V3(x, 0, z)); if (typeof hgStickOn === 'function') hgStickOn(t, x, 1.4, z); const last = HG.tr[HG.tr.length - 1]; if (last && last.t === 0) { last.hitO = t; last.stick = false; } return true; } return false; }
 //  投げナイフ・ブーメラン（王から見える範囲だけ形を飛ばす。ブーメランは弧を描いて戻ってくる）
 function hgThrow(x, z, t, kind, src) { const pp = player.pos, tx = t === player ? pp.x : t.x, tz = t === player ? pp.z : t.z, p = kind === 'knife' ? 0.14 : 0.12, vis = HG.tr.length < (LITE ? 90 : 190) && (x - pp.x) ** 2 + (z - pp.z) ** 2 < 150 * 150;
   const hit = () => { if (t === player) { if (state === 'play' && Math.hypot(pp.x - tx, pp.z - tz) < 2.5 && Math.random() < 0.35) { hurtPlayer(kind === 'knife' ? 4 : 5); popup(kind === 'knife' ? '投げナイフが当たった！' : 'ブーメランが当たった！'); } return; }

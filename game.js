@@ -7101,6 +7101,8 @@ function ktUnits(dt) {
     let up = 0, sh = 0; for (const o of U.mem) if (o.alive) { up++; if (o.w === 'shield') sh++; }
     U.up = up; U.shUp = sh; if (U.n0 == null) U.n0 = up;
     if (!up) { U.st = 'gone'; if (U.flag) U.flag.visible = false; continue; }
+    // 指揮混乱は時間で解ける（拠点争奪の野・九重谷でも）。守備・別働隊・本陣は兵長が立て直す。野戦の隊は副官か近くの隊へ
+    if (U.confT > 0) { U.confT -= dt; U.dis = Math.max(U.dis || 0, 6); if (U.confT <= 0) { if (U.role === 'gar' || U.role === 'det' || U.role === 'hq') { U.confT = 0; U.handing = 0; } else { hgHandoff(U); if (U.st === 'gone') continue; } } }
     if (!U.hitBy) U.hitBy = new Set();
     if (U.role === 'det' && U.ord && U.ord.B && U.ord.B.team === U.team && Math.hypot(U.ord.B.x - U.x, U.ord.B.z - U.z) < U.ord.B.r + 4) { ktDetArrive(U, U.ord.B); if (U.st === 'gone') continue; }   // 援軍：味方の拠点に着いたら守備に加わる（戦いの最中でも）
     const FM = HG_FM[U.fm] || HG_FM.yoko, spm = ((U.sp || 1.1) / 1.1) * FM.sp, O = U.ord;
@@ -7187,6 +7189,7 @@ function ktBrain(dt) {
   if (T > 7 && !KT.s1) { KT.s1 = 1; KT.ordT = 0; ktLine('sumi', 'hold', 1.95); ktLater(2.6, () => { KT.ordT = 0; ktLine('omiya', 'push', 1.9); }); ktLater(5.4, () => { KT.ordT = 0; ktLine('sumi', 'ok', 1.9); const U = HG.UB.find(V => V.lk === 'omiya'); if (U) { U.thT = 0; U.freeGo = 1; } }); }
   for (const U of all) {
     if (U.st === 'gone' || U.role === 'gar' || U.role === 'det') continue;
+    if (U.kkShockT > HG.t) continue;   // 九重谷：村瀬の寝返りで混乱して退いている間は、新しい命令を受けない
     if ((U.thT = (U.thT == null ? rand(0, 2) : U.thT) - 0.5) > 0) continue; U.thT = (U.lk === 'omiya' ? 2.2 : U.cautious ? 4.5 : 3.2) * chUnit(U).flk;
     if (U.role === 'hq') { ktHqThink(U); continue; }
     const blue = U.team === 'blue', frac = U.up / Math.max(1, U.n0 || U.n), O = U.ord;

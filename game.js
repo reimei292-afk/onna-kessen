@@ -8899,6 +8899,7 @@ const VoicePack = {
     this.stats.req++;
     if (b === undefined) { this.load(fn, true); this.defer(fn, dist, prio, rate, fb); return true; }   // 届くまで少し待って鳴らす（間に合わなければ字幕だけ）
     const now = performance.now(), conv = !!Talk.cur && (menuOpen || prio >= 1) && dist < 12;
+    if (!isFinite(dist)) dist = 60;   // 距離が数でないときは遠い音として扱う
     const k = clamp(1 - dist / 60, 0.12, 1);
     if (prio < 2 && !conv) {
       if (now - this.lastLow < 450 || k < 0.15) { this.stats.skipped++; return true; }

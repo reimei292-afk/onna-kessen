@@ -39239,8 +39239,9 @@ function drawBow(W, H, bx, by) {
     const ux = ax / al, uy = ay / al, tx = nock.x + ux * len, ty = nock.y + uy * len;
     wg.strokeStyle = '#c8a96a'; wg.lineWidth = H * 0.006;
     wg.beginPath(); wg.moveTo(nock.x, nock.y); wg.lineTo(tx, ty); wg.stroke();
-    const px_ = -uy, py_ = ux, hl = H * 0.04, hw = H * 0.012;
-    wg.fillStyle = PAINT[0]; wg.beginPath(); wg.moveTo(tx + ux * hl, ty + uy * hl); wg.lineTo(tx + px_ * hw, ty + py_ * hw); wg.lineTo(tx - px_ * hw, ty - py_ * hw); wg.fill();
+    const px_ = -uy, py_ = ux, hl = H * 0.075, hw = H * 0.011;   // 鉄の尖った鏃（鉄車編と同じ形）：細長い菱形
+    wg.fillStyle = '#6f767e'; wg.beginPath(); wg.moveTo(tx + ux * hl, ty + uy * hl); wg.lineTo(tx + ux * hl * 0.3 + px_ * hw, ty + uy * hl * 0.3 + py_ * hw); wg.lineTo(tx - ux * hl * 0.12, ty - uy * hl * 0.12); wg.lineTo(tx + ux * hl * 0.3 - px_ * hw, ty + uy * hl * 0.3 - py_ * hw); wg.fill();
+    wg.strokeStyle = '#c9ced4'; wg.lineWidth = Math.max(1, H * 0.002); wg.beginPath(); wg.moveTo(tx + ux * hl, ty + uy * hl); wg.lineTo(tx - ux * hl * 0.12, ty - uy * hl * 0.12); wg.stroke();
     wg.fillStyle = '#f2f2f2'; wg.beginPath(); wg.moveTo(nock.x - H * 0.01, nock.y); wg.lineTo(nock.x - H * 0.07, nock.y - H * 0.018); wg.lineTo(nock.x - H * 0.075, nock.y); wg.fill();
     wg.beginPath(); wg.moveTo(nock.x - H * 0.01, nock.y); wg.lineTo(nock.x - H * 0.07, nock.y + H * 0.018); wg.lineTo(nock.x - H * 0.075, nock.y); wg.fill();
   }

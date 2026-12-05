@@ -7190,7 +7190,8 @@ function ktBrain(dt) {
   if (T > 7 && !KT.s1) { KT.s1 = 1; KT.ordT = 0; ktLine('sumi', 'hold', 1.95); ktLater(2.6, () => { KT.ordT = 0; ktLine('omiya', 'push', 1.9); }); ktLater(5.4, () => { KT.ordT = 0; ktLine('sumi', 'ok', 1.9); const U = HG.UB.find(V => V.lk === 'omiya'); if (U) { U.thT = 0; U.freeGo = 1; } }); }
   for (const U of all) {
     if (U.st === 'gone' || U.role === 'gar' || U.role === 'det') continue;
-    if (U.kkShockT > HG.t) continue;   // 九重谷：村瀬の寝返りで混乱して退いている間は、新しい命令を受けない
+    if (U.grRet && !(U.grGen && isUp(U.grGen) && U.grGen.grRet === U.grRet)) { U.grRet = null; U.grGen = null; }
+    if (U.kkShockT > HG.t || U.grRet) continue;   // 混乱して退いている／大将について退いている間は新しい命令を受けない   // 九重谷：村瀬の寝返りで混乱して退いている間は、新しい命令を受けない
     if ((U.thT = (U.thT == null ? rand(0, 2) : U.thT) - 0.5) > 0) continue; U.thT = (U.lk === 'omiya' ? 2.2 : U.cautious ? 4.5 : 3.2) * chUnit(U).flk;
     if (U.role === 'hq') { ktHqThink(U); continue; }
     const blue = U.team === 'blue', frac = U.up / Math.max(1, U.n0 || U.n), O = U.ord;
@@ -8626,7 +8627,10 @@ function grTick(e, dt) {
   if (!grIsGen(e) || !isUp(e)) { if (e && e.grRet) e.grRet = null; return false; }
   let R = e.grRet;
   if (!R) { if (!(e.hp <= e.hpMax * 0.5) || (KT.on && KT.ph !== 'battle') || HG.done) return false;
-    R = e.grRet = Object.assign(grPick(e), { ph: 'go', t0: HG.t, reT: 3 }); (HG.grLog = HG.grLog || []).push([Math.round(HG.t), e.ks2Title || '', e.team, R.kind, R.B ? R.B.label : null, +e.hp.toFixed(1)]); }
+    R = e.grRet = Object.assign(grPick(e), { ph: 'go', t0: HG.t, reT: 3 }); (HG.grLog = HG.grLog || []).push([Math.round(HG.t), e.ks2Title || '', e.team, R.kind, R.B ? R.B.label : null, +e.hp.toFixed(1)]);
+    const U = e.hgU; if (U && U.st !== 'gone') { U.grRet = R; U.grGen = e; }   // 隊も大将について退く
+    if (e.team === 'blue') hgSay('ojou', R.kind === 'hub' ? GR_LN.ojouHub : GR_LN.ojouRear, 1.95); else hgZh(e, R.kind === 'hub' ? GR_LN.cnHub : GR_LN.cnRear, 1.95); }
+  grUnit(e, R, dt);
   if (R.ph === 'go') {
     if ((R.reT -= dt) <= 0) { R.reT = 3; if (R.B && R.B.team !== e.team) Object.assign(R, grPick(e)); }   // 向かっていた拠点が取られた
     if (grSteer(e, R.x, R.z, dt)) { R.ph = 'rest'; R.tA = HG.t; HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'arrive', R.kind]); }
@@ -8634,9 +8638,20 @@ function grTick(e, dt) {
   // 手当て：二分ほどで空から満ちる速さ。九割まで治り、20 秒以上休んだら隊へ戻る
   e.moving = false; e.hp = Math.min(e.hpMax, e.hp + e.hpMax / 120 * dt);
   if ((R.reT -= dt) <= 0) { R.reT = 2; if ((R.B && R.B.team !== e.team) || grFoes(e.s.position.x, e.s.position.z, e.team, 18).length >= 6) { Object.assign(R, grPick(e), { ph: 'go' }); return true; } }
-  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20) { e.grRet = null; HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
+  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20) { e.grRet = null; const U = e.hgU; if (U && U.grRet === R) { U.grRet = null; U.grGen = null; U.thT = 0; } HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
   return true;
 }
+// 退く大将の隊：同じ場所へ向かい、着いたら大将のまわりで守りを固める。拠点（なければ本陣の後ろ）で、敵が近くにいなければ群れの兵も手当てを受ける（九重谷の休む決まりと同じ速さ）
+const GR_LN = { ojouHub: '一度、下がりますわ。救護所で整えましょう。', ojouRear: '西園寺隊、いったん下がりますわ。隊列を崩さずに、本隊のほうへ', cnHub: ['后撤，回营整顿！', '退け、陣で立て直せ！'], cnRear: ['撤到后面，重新整队！', '後ろへ下がって、組み直す！'] };
+function grUnit(e, R, dt) { const U = e.hgU; if (!U || U.st === 'gone' || U.grRet !== R) return;
+  const p = e.s.position; U.tx = R.x; U.tz = R.z; U.ord = null; U.aid = null; U.sup = null; U.path = null;
+  if (R.ph === 'go') { if (U.st !== 'rout') U.st = 'march'; const dx = p.x - U.x, dz = p.z - U.z, l = Math.hypot(dx, dz); if (l > 1) { U.fx = dx / l; U.fz = dz / l; } return; }
+  if (U.st !== 'rout') U.st = 'hold';
+  if ((U.grHT = (U.grHT || 0) - dt) > 0) return; U.grHT = 1;
+  if (Math.hypot(U.x - R.x, U.z - R.z) > 30 || grFoes(U.x, U.z, U.team, 30).length) return;
+  const hl = typeof chUnit === 'function' ? chUnit(U).hl : 1; let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5) { o.hp = Math.min(5, o.hp + 0.8 * hl); o.ktFt = 0; n++; }
+  for (const x of HG.real || []) if (x !== e && x.hgU === U && isUp(x) && x.hp < x.hpMax) x.hp = Math.min(x.hpMax, x.hp + 0.5);
+  HG.grHeal = (HG.grHeal || 0) + n; }
 function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = e.team === 'blue' ? 'orange' : 'blue'; o.x = p.x; o.z = p.z; o.hp = e.hp;
   if (e.hgHit) { e.hgHit.t -= dt; if (e.hgHit.t <= 0) { const h = e.hgHit; e.hgHit = null; const t = h.t2; if (t === player) { if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < h.r + 0.4 && !player.god && state === 'play' && Math.random() < 0.35) { hurtPlayer(e.hgW === 'dao' ? 5 : 4); popup(e.hgW === 'dao' ? '大刀で斬られた！' : e.hgW === 'knife' ? 'ナイフで突かれた！' : '槍に突かれた！'); } }
       else if (t && t.alive && Math.hypot(t.x - p.x, t.z - p.z) < h.r + 0.4) hgSwing(p.x, p.z, t, 0.3 * (t.w === 'shield' ? 0.55 : 1) * chInd(e).bu, e); } }

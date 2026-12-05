@@ -6973,6 +6973,9 @@ function ktConvert(U, toSpear, n) {
   if (k) { hgSlotAll(U); KT.conv = (KT.conv || 0) + k; (KT.convLog = KT.convLog || []).push([Math.round(HG.t), U.name, toSpear ? '弓→槍' : '槍→弓', k]); }
   return k;
 }
+function ktMobCall(U, t) {   // 隊の中の声（分隊長の侍女）。近ければ声、字幕は名のない者なので出さない
+  const d = Math.hypot(U.x - player.pos.x, U.z - player.pos.z), f = typeof ks2VoiceFile === 'function' ? ks2VoiceFile(t, 'kmob') : null; (KT.callLog = KT.callLog || []).push([Math.round(HG.t), U.name, t, !!f]);
+  if (f && VoicePack.ok && d < 70) VoicePack.play(f, Math.min(d, 55), 1.5, 1); if (d < 45) popup(U.name + '「' + t + '」'); }
 function ktMix(U) { let ar = 0, me = 0; for (const o of U.mem) if (o.alive && !o.real && !o.named) { if (o.arch) ar++; else me++; } return { ar, me }; }
 function ktUnits(dt) {
   for (const U of HG.UB.concat(HG.UO)) {
@@ -7019,7 +7022,7 @@ function ktUnits(dt) {
 function ktSlotAll(U) {
   const A = U.mem.filter(o => o.alive && !o.real), n = A.length; if (!n) return;
   const grp = o => o.medic ? 3 : o.arch ? 2 : o.w === 'shield' ? 0 : 1; A.sort((a, b) => grp(a) - grp(b));
-  U.sl = hgFmLayout(U, n); const L = U.sl, rx = U.fz, rz = -U.fx;
+  U.sl = hgFmLayout(U, n); U.arcFrom = A.filter(o => grp(o) < 2).length; const L = U.sl, rx = U.fz, rz = -U.fx;
   const cd = o => Math.round(-((o.x - U.x) * U.fx + (o.z - U.z) * U.fz) / HG_GAPZ), cq = o => (o.x - U.x) * rx + (o.z - U.z) * rz;
   let i = 0; while (i < n) { let j = i; const g = grp(A[i]); while (j < n && grp(A[j]) === g) j++;
     const S = []; for (let k = i; k < j; k++) S.push(k); S.sort((a, b) => (Math.round(L[a * 2 + 1] / HG_GAPZ) - Math.round(L[b * 2 + 1] / HG_GAPZ)) || (L[a * 2] - L[b * 2]));
@@ -7069,9 +7072,12 @@ function ktBrain(dt) {
     if (U.role === 'hq') { ktHqThink(U); continue; }
     const blue = U.team === 'blue', frac = U.up / Math.max(1, U.n0 || U.n), O = U.ord;
     // 後退中：救護所で休んで、また出る
-    if (O && O.k === 'back') { if (O.arr && HG.t - O.arr > 25 && frac > 0.2) { U.ord = null; U.backed = 0; U.n0 = U.up; } continue; }
-    if (frac < 0.3 && U.up < 70 && !U.backed) {
-      const B = ktMed(U.team, U.x, U.z); if (B) { U.backed = 1; ktOrder(U, 'back', B.x + rand(-6, 6), B.z + (blue ? -10 : 10), { B });
+    if (O && O.k === 'back') {   // 後ろで立て直す：隊の全員が手当てを受けて体力が戻る
+      if (O.arr && !(U.F && Math.hypot(U.F.x - U.x, U.F.z - U.z) < 30)) { let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5) { o.hp = Math.min(5, o.hp + 0.7); o.ktFt = 0; if (typeof hgClearStuck === 'function') hgClearStuck(o); n++; } for (const e of HG.real || []) if (e.hgU === U && isUp(e) && e.hp < e.hpMax) e.hp = Math.min(e.hpMax, e.hp + 0.7); KT.sqHeal = (KT.sqHeal || 0) + n; }
+      if (O.arr && HG.t - O.arr > 25 && frac > 0.2) { U.ord = null; U.backed = 0; U.backT = HG.t + 60; U.n0 = U.up; (KT.backLog = KT.backLog || []).push([Math.round(HG.t), U.name, 'ret', U.up]); if (blue) ktMobCall(U, '立て直しました！前へ戻ります！'); } continue; }
+    let hpS = 0, hpN = 0; for (const o of U.mem) if (o.alive && !o.real) { hpS += o.hp; hpN++; }
+    if ((frac < 0.55 || (hpN > 10 && hpS / hpN < 3)) && !U.backed && (U.backT || 0) < HG.t) {
+      const B = ktMed(U.team, U.x, U.z); if (B) { U.backed = 1; (KT.backLog = KT.backLog || []).push([Math.round(HG.t), U.name, 'back', U.up, +(hpN ? hpS / hpN : 0).toFixed(1)]); if (blue) { ktMobCall(U, '下がれ！立て直すぞ！'); ktLater(2.2, () => ktMobCall(U, '隊列を保って下がって！')); } ktOrder(U, 'back', B.x + rand(-6, 6), B.z + (blue ? -10 : 10), { B });
         if (blue) { const k = ktLk(U, 'back'); if (k) ktLine(k, 'back', 1.85); else ktLine('sumi', 'back', 1.85); } else ktZhO(U, 'back'); continue; }
     }
     // 持ち替え：近くに補給の拠点があれば
@@ -7252,7 +7258,6 @@ function ktUpdate(dt) {
   if ((HG.cT = (HG.cT || 0) - dt) <= 0) { HG.cT = 1; HG.cnt = hgCounts(); }
   ktHudTick();
   // 名のある味方の隊長・副官は倒れない（深手で止まる）。命令を出し続けるため
-  if (KT.ph === 'battle') for (const k in HG.by) { const e = HG.by[k]; if (k !== 'misaki' && e && isUp(e) && e.hp < (e.hpMax || 10) * 0.5) e.hp = (e.hpMax || 10) * 0.5; }
   // 実体の足元を丘に合わせる
   for (const e of HG.real || []) if (e && e.s && isUp(e) && e.hgK !== 'sanjo') {
     const p = e.s.position, y = ktH(p.x, p.z) + (e.ride || (HG_RIDE[e.hgK] || KT_RIDE[e.hgK]) ? 0.8 : 0);
@@ -7273,7 +7278,7 @@ const HG_UNITS = [['本隊', 'sumi', ['sanjo', 'kujo'], 0, -95, 132, 0.45, 9999]
   ['西園寺隊', 'ojou', [], -88, -50, 176, 0.25, 18], ['宮下隊', 'sec4', [], -132, -54, 172, 0.3, 22], ['大宮隊', 'omiya', [], 88, -62, 132, 0.25, 80], ['桜井隊', 'sec3', [], 130, -64, 132, 0.35, 85], ['早瀬隊', 'sec2', ['hirose'], 162, -95, 114, 0.2, 9999]];
 const HG_RIDE = { ojou: 1, omiya: 1, fumi: 1, sec2: 1, hirose: 1, reika: 1, shizuka: 1, sec4: 1, sec3: 1, sumi: 1, sanjo: 1 }, HG_RY = 0.8;   // 隊長クラスは馬に乗る（鞍の上に腰）
 //  陣形（決戦2の KS2_FM・山岳の SGK_FM と同じ考え方）：atk＝こちらの打ち込み、def＝受ける打ち込み（小さいほど固い）、arr＝受ける矢・投げ物、sp＝動く速さ
-const HG_GAPX = 1.0, HG_GAPZ = 1.15, HG_SEP = 0.9;   // 一人あたりの横・奥行き、体が重ならない最短
+const HG_GAPX = 1.7, HG_GAPZ = 1.9, HG_SEP = 1.35, HG_ARCH_GAP = 7;   // 一人あたりの横・奥行き、体が重ならない最短
 const HG_FM = { yoko: { n: '横陣', d: '横に厚く並ぶ', atk: 1, def: 1, arr: 1, sp: 1 }, hou: { n: '方円', d: '輪になって四方を守る', atk: 0.8, def: 0.65, arr: 0.75, sp: 0.6 }, gyo: { n: '魚鱗', d: '三角の先で押し込む', atk: 1.3, def: 0.9, arr: 1.1, sp: 1 },
   kaku: { n: '鶴翼', d: '両翼を前へ広げて包み込む', atk: 1.15, def: 1, arr: 1, sp: 0.9 }, chou: { n: '長蛇', d: '細長い列で素早く動く', atk: 0.9, def: 1.15, arr: 1.1, sp: 1.35 }, hoshi: { n: '鋒矢', d: '矢じりの形で一点を突き破る', atk: 1.45, def: 1.1, arr: 1.15, sp: 1.15 },
   kouyaku: { n: '衡軛', d: '二つの塊が並んで支え合う', atk: 1.05, def: 0.85, arr: 0.95, sp: 1 }, gan: { n: '雁行', d: '斜めに並び、互いの矢筋を通す', atk: 0.95, def: 1, arr: 0.9, sp: 1, vol: 0.7 }, kou: { n: '鉤矢', d: '外の端を前へ曲げて横から挟む', atk: 1.2, def: 0.9, arr: 1, sp: 1 },
@@ -7521,11 +7526,12 @@ function hgAdd(U, x, z, arch) { const team = U.team, L = team === 'orange' ? HG.
   { const N = HG.wn, w = o.w; if (w === 'bow') o.wi = N.bow++; else if (w === 'xbow') o.wi = N.xb++; else if (w === 'dao') o.wi = N.dao++; else if (w === 'boom') o.wi = N.boom++; else if (w === 'knife' || w === 'shield') o.wi = N.kai++; if (w === 'shield') o.si = N.sh++; }   // 武器ごとの詰めた番号（描く数を減らす）
   if (U.kind === 'cav') o.hk = HG.cavN++; G.list.push(o); G.im.count = G.list.length; U.mem.push(o); HG.px.push(o); (team === 'blue' ? HG.B : HG.O).push(o); HG.total[team]++; return o; }
 function hgUnit(name, team, x, z, n, af, opt) { const fz = team === 'blue' ? 1 : -1, U = Object.assign({ name, team, x, z, tx: x, tz: z, fx: 0, fz, n, mem: [], mor: 100, st: 'hold', lead: null, lk: null, names: [], rT: 0, af, kind: 'inf', goT: 0, dis: 0, hitBy: new Set(), sp: 1.1, rotT: rand(10, 20), fm: team === 'blue' ? 'yoko' : 'loose' }, opt || {});
-  U.cols = U.kind === 'cav' ? 12 : Math.max(18, Math.round(Math.sqrt(n) * 2.2)); U.flag = hgFlag(team); (team === 'blue' ? HG.UB : HG.UO).push(U); U.hx0 = x; U.hz0 = z;
+  U.cols = U.kind === 'cav' ? 12 : Math.max(12, Math.round(Math.sqrt(n) * 1.45)); U.flag = hgFlag(team); (team === 'blue' ? HG.UB : HG.UO).push(U); U.hx0 = x; U.hz0 = z;
   for (let i = 0; i < n; i++) hgAdd(U, x, z, i >= n * (1 - af)); hgSlotAll(U); for (const o of U.mem) { if (o.ox != null) { o.x = x + o.ox; o.z = z + o.oz; } else { const [sx, sz] = hgSlot(U, o.slot); o.x = sx; o.z = sz; } } return U; }
 function hgSlot(U, k) { const L = U.sl; let q, d; if (L && k * 2 + 1 < L.length) { q = L[k * 2]; d = L[k * 2 + 1]; } else { const c = U.cols, r = Math.floor(k / c); q = ((k % c) - (c - 1) / 2) * HG_GAPX; d = r * HG_GAPZ; }
+  if (U.arcFrom != null && k >= U.arcFrom && U.fm !== 'hou' && !U.horde) d += HG_ARCH_GAP;   // 弓（と衛生兵）は近接の列のずっと後ろから射る
   const rx = U.fz, rz = -U.fx; return [U.x + rx * q - U.fx * d, U.z + rz * q - U.fz * d]; }
-function hgSlotAll(U) { if (typeof KT !== 'undefined' && KT.on && !U.horde) { ktSlotAll(U); U._slN = U.mem.filter(o => o.alive).length; return; } let k = 0; const A = U.mem.filter(o => o.alive), key = o => (o.medic ? 20 : 0) + (o.arch ? 10 : 0) - (o.w === 'shield' ? 3 : 0) - o.hp; A.sort((a, b) => key(a) - key(b)); for (const o of A) o.slot = k++; U.sl = hgFmLayout(U, A.length); }   // 前（方円なら外側）に盾持ち、次に元気な近接、後ろ（内側）に弓。前列の交代もこれで
+function hgSlotAll(U) { if (typeof KT !== 'undefined' && KT.on && !U.horde) { ktSlotAll(U); U._slN = U.mem.filter(o => o.alive).length; return; } let k = 0; const A = U.mem.filter(o => o.alive), key = o => (o.medic ? 20 : 0) + (o.arch ? 10 : 0) - (o.w === 'shield' ? 3 : 0) - o.hp; A.sort((a, b) => key(a) - key(b)); for (const o of A) o.slot = k++; U.arcFrom = A.filter(o => !o.arch && !o.medic).length; U.sl = hgFmLayout(U, A.length); }   // 前（方円なら外側）に盾持ち、次に元気な近接、後ろ（内側）に弓。前列の交代もこれで
 //  陣形ごとの並び（q＝横、d＝前から後ろへの深さ）。形がはっきり見えるように
 function hgFmLayout(U, n) { const fm = U.fm || 'yoko', out = new Float32Array(Math.max(1, n) * 2), sx = HG_GAPX, sz = HG_GAPZ, c0 = U.cols; let i = 0; const put = (q, d) => { if (i < n) { out[i * 2] = q; out[i * 2 + 1] = d; i++; } };
   if (fm === 'hou') { const rings = []; let r = 2.8, tot = 0; while (tot < n) { const c = Math.max(6, Math.floor(2 * Math.PI * r / HG_GAPX)); rings.push([r, c]); tot += c; r += HG_GAPZ; } const Rm = rings[rings.length - 1][0]; let left = n;
@@ -7541,7 +7547,7 @@ function hgFmLayout(U, n) { const fm = U.fm || 'yoko', out = new Float32Array(Ma
   return out; }
 // ---- 名のある者（本物の NPC） ----
 function hgMk(k, U, dx, dz) { const gid = ks2Gid(k), N = KS2_NM[k]; if (!N) return null; const e = ks2Mk(U.x + dx, U.z + dz, 'mob', 'blue', gid, { name: N[0], pers: N[1], cm: N[2], vv: 1 }); if (!e) return null;
-  e.hg = true; e.hgU = U; e.hgK = k; e.hgOff = [dx, dz]; e.ks2Named = k; e.ks2Title = e.ukTag = ((typeof KT !== 'undefined' && KT.on && typeof KT_TITLE !== 'undefined' && KT_TITLE[k]) ? KT_TITLE[k] : (HG_TITLE[k] || N[0])); e.ks2Vk = KS2_VK[k]; e.hp = e.hpMax = 10; HG.by[k] = e; HG.real.push(e); if ((HG_RIDE[k] || (typeof KT !== 'undefined' && KT.on && KT_RIDE[k])) && HG.W) hgMount(e); HG.nm.push({ team: 'blue', U, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, hx: 0, hz: 1, hold: 0 }); return e; }
+  e.hg = true; e.hgU = U; e.hgK = k; e.hgOff = [dx, dz]; e.ks2Named = k; e.ks2Title = e.ukTag = ((typeof KT !== 'undefined' && KT.on && typeof KT_TITLE !== 'undefined' && KT_TITLE[k]) ? KT_TITLE[k] : (HG_TITLE[k] || N[0])); e.ks2Vk = KS2_VK[k]; e.hp = e.hpMax = 5; HG.by[k] = e; HG.real.push(e); if ((HG_RIDE[k] || (typeof KT !== 'undefined' && KT.on && KT_RIDE[k])) && HG.W) hgMount(e); HG.nm.push({ team: 'blue', U, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, hx: 0, hz: 1, hold: 0 }); return e; }
 function hgSay(k, t, prio) { const e = HG.by[k]; if (e && !isUp(e)) return; ks2Say(e || null, t, prio == null ? 1.7 : prio, KS2_VK[k]); }
 function hgSeq(L, t0, gap) { L.forEach(([k, t], j) => HG.later.push([HG.t + t0 + j * gap, () => hgSay(k, t)])); return L.length * gap; }
 function hgZh(e, q, prio) { if (e && isUp(e)) kosZh(e, q, prio || 1.9); }
@@ -7686,9 +7692,13 @@ function hgSim(dt) { const A = HG.px, n = A.length; if (!n) return; const parts 
             if (o.cd <= 0) { o.cd = rand(1.3, 2.2); o.atk = 0.4; const eu = e.U, side = eu && eu.dis > 0 ? 1.3 : 1, fe = HG_FM[eu.fm] || HG_FM.yoko;
               hgSwing(o.x, o.z, e, 0.12 * (U.dis > 0 ? 0.6 : 1) * (U.confT > 0 ? 0.7 : 1) * side * FM.atk * fe.def * (e.w === 'shield' ? 0.55 : 1) * (o.w === 'dao' ? 1.15 : 1)); } } }
         else if (U.kind !== 'raid') { o.hx = U.fx; o.hz = U.fz; } }
+      else if (!o.medic) { const cE = hgNear(o.x, o.z, foe, 12), cD = cE ? Math.hypot(cE.x - o.x, cE.z - o.z) : 1e9; o.close = cD < 4.5;   // 弓：近くの敵からは下がって間をとる。数歩まで詰められたら懐刀で突く（山なりには射ない）
+        if (cE) { const dx = cE.x - o.x, dz = cE.z - o.z, d = cD || 1; o.hx = dx / d; o.hz = dz / d;
+          if (o.close) { if (d > 1.3) { tx = cE.x - dx / d * 1.05; tz = cE.z - dz / d * 1.05; sp = 2.2; } else { tx = o.x; tz = o.z; if (o.cd <= 0) { o.cd = rand(1.4, 2.3); o.atk = 0.4; hgSwing(o.x, o.z, cE, 0.1); } } }
+          else { tx = o.x - dx / d * 8; tz = o.z - dz / d * 8; sp = 2.5; } }
       else if (o.cd <= 0) { o.cd = U.vol ? rand(6, 9) : rand(3.5, 6.5); const aim = U.aim, t = HG.shuFocus && HG.shuFocus.U === U && HG.shu && isUp(HG.shu) ? 'shu' : (aim && hgNear(aim.x, aim.z, foe, 30)) || hgNear(o.x + o.hx * 75, o.z + o.hz * 75, foe, 62);   // 弓・弩：援護の隊は味方が戦っている相手へ、ほかは前方の敵へ
         if (t === 'shu') { const q = HG.shu.s.position; o.atk = 0.5; hgArrowFx(o, q.x, q.z, true); if (Math.random() < 0.05) { HG.shu.hp -= 1; HG.shu.flash = 0.1; } }
-        else if (t && Math.hypot(t.x - o.x, t.z - o.z) < (o.w === 'xbow' ? 120 : 135)) { o.atk = 0.5; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz) || 1; o.hx = dx / d; o.hz = dz / d; hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, o.w === 'xbow' ? 0.055 : 0.045, o.x, o.z); } } }
+        else if (t && Math.hypot(t.x - o.x, t.z - o.z) < (o.w === 'xbow' ? 120 : 135)) { o.atk = 0.5; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz) || 1; o.hx = dx / d; o.hz = dz / d; hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, o.w === 'xbow' ? 0.055 : 0.045, o.x, o.z); } } } }
     if (think) { o.gx = tx; o.gz = tz; o.gsp = sp; }
     tx = o.gx; tz = o.gz; sp = o.gsp;
     if (tx == null) { if (U.kind === 'raid') { const r = hgRaidPos(o, U); tx = r[0]; tz = r[1]; sp = r[2]; } else if (U.horde) { tx = U.x + o.ox; tz = U.z + o.oz; sp = 2.4; } else { const sl = hgSlot(U, o.slot); tx = sl[0]; tz = sl[1]; sp = 1.8; } }
@@ -8018,8 +8028,7 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
   if (e.state !== 'down') e.state = 'idle';
   if (e === HG.shu) { hgShuBrain(e, dt); return true; }
   const U = e.hgU, D = HG.duel;
-  if (e.hgCmd) { if (!HG.hqGo || HG.t < HG.hqGo + 30) e.hp = e.hpMax; hgGo(e, U.x - U.fx * 4, U.z - U.fz * 4, 2.4, dt); return true; }
-  if (e.hgK === 'sumi' || e.hgK === 'sysop') e.hp = Math.max(e.hp, e.hpMax * 0.3);   // 話の要の澄と伝令役の司令室だけは倒れない。ほかの名のある侍女は敵の的になる
+  if (e.hgCmd) { hgGo(e, U.x - U.fx * 4, U.z - U.fz * 4, 2.4, dt); return true; }
   if (D && (D.L === e || D.help === e)) { hgGo(e, D.x + (D.help === e ? 1.8 : -1.1), D.z + (D.help === e ? 1.6 : 0), 3.5, dt); if (HG.shu) e.faceWant = Math.atan2(HG.shu.s.position.x - p.x, HG.shu.s.position.z - p.z); return true; }
   if (e.hgWall) { const k = e.hgWall; hgGo(e, k[0], k[1], 3, dt); if (HG.shu && isUp(HG.shu)) e.faceWant = Math.atan2(HG.shu.s.position.x - p.x, HG.shu.s.position.z - p.z); return true; }
   if (U.st === 'fall' && U.lead === e) { hgGo(e, U.fbx, U.fbz, e.hgRide ? 6.5 : 3, dt); return true; }   // 後退は隊長が先に立って導く（馬は速い）
@@ -8053,6 +8062,8 @@ function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = 
   if (U.kind === 'raid') { const r = hgRaidPos(o, U); if (r[3] === 0 || !t || td > Math.max(r[3], 4)) { hgGo(e, r[0], r[1], Math.min(4, r[2]), dt); return; } }   // 南蛮：群れの動き（散るときは戦わない）
   if (!t) { let sx, sz; if (U.horde) { sx = U.x + o.ox; sz = U.z + o.oz; } else [sx, sz] = hgSlot(U, o.slot); hgGo(e, sx, sz, U.st === 'march' ? 2.4 : U.horde && U.st !== 'hold' ? 2.6 : 1.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return; }
   const tx = t === player ? player.pos.x : t.x, tz = t === player ? player.pos.z : t.z; e.faceWant = Math.atan2(tx - p.x, tz - p.z); o.hx = Math.sin(e.faceWant); o.hz = Math.cos(e.faceWant);
+  if (o.arch && td < 12) { if (td < 4.5) { if (td > 1.3) { hgGo(e, tx - (tx - p.x) / td * 1.0, tz - (tz - p.z) / td * 1.0, 2.4, dt); return; } e.moving = false; if (e.hgCd <= 0) { e.hgCd = rand(1.2, 2.0); e.sgkAct = { k: 'stab', t: 0 }; e.hgHit = { t: 0.32, t2: t, r: 1.3 }; } return; }   // 弓の者：詰められたら懐刀
+    hgGo(e, p.x - (tx - p.x) / td * 8, p.z - (tz - p.z) / td * 8, 2.6, dt); return; }   // 近い敵からは下がって間をとる
   if (o.arch) { if (e.hgCd <= 0) { e.hgCd = rand(3.5, 5.5); e.sgkAct = { k: 'aim', t: 0, T: 1.0 }; const from = new V3(p.x, 1.4, p.z), T = Math.max(0.5, td / 34), ty = t === player ? player.pos.y + 1.2 : 1.1;
       if (t === player || t.real) { const vel = new V3((tx - p.x) / T + rand(-0.6, 0.6), (ty - 1.4) / T + 4.9 * T, (tz - p.z) / T + rand(-0.6, 0.6)); HG.later.push([HG.t + 1.0, () => { if (isUp(e)) addArrow(e.team, from, vel, { dmg: 5, shooter: e }); }]); }   // 本物の矢：当たれば本物の当たり
       else HG.later.push([HG.t + 1.0, () => { if (isUp(e) && t.alive) { hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, 0.08, p.x, p.z); } }]); } e.moving = false; return; }
@@ -8121,10 +8132,21 @@ function hgThreat(dt) { if ((HG.enT -= dt) > 0) return; HG.enT = 1.1; const pp =
 // ---- 描く：絵・槍・弓・馬を一括で（遠い者は数フレームおき）。近くの本物になった者の絵は隠す（同じ娘が本物として立っている） ----
 const HG_Q = new THREE.Object3D(), HG_QS = new THREE.Object3D(), HG_Z0 = new THREE.Matrix4().makeScale(0, 0, 0);
 HG_QS.rotation.order = 'XYZ'; HG_Q.rotation.order = 'YXZ';
-function hgZeroW(o) { if (o.wi == null) return; const W = HG.W, w = o.w; (w === 'bow' ? W.yumi : w === 'xbow' ? W.xbow : w === 'dao' ? W.nagi : w === 'boom' ? W.boom : W.kai).setMatrixAt(o.wi, HG_Z0); if (o.si != null) W.shield.setMatrixAt(o.si, HG_Z0); }
+function hgZeroW(o) { if (o.ki != null && HG.W && HG.W.kai) HG.W.kai.setMatrixAt(o.ki, HG_Z0); if (o.wi == null) return; const W = HG.W, w = o.w; (w === 'bow' ? W.yumi : w === 'xbow' ? W.xbow : w === 'dao' ? W.nagi : w === 'boom' ? W.boom : W.kai).setMatrixAt(o.wi, HG_Z0); if (o.si != null) W.shield.setMatrixAt(o.si, HG_Z0); }
 //  写真の武器の板（カメラへ向け、画面の中で傾ける）。グリップの位置を手に合わせる
 function hgProp(m, k, P, hx, hy, hz, a, rzz, s) { const Q = HG_Q, len = P.len * s, oy = (0.5 - P.grip) * len, lx = -Math.sin(rzz) * oy, ly = Math.cos(rzz) * oy, rx = Math.cos(a), rz = -Math.sin(a);
   Q.position.set(hx + rx * lx, hy + ly, hz + rz * lx); Q.rotation.set(0, a, rzz); Q.scale.set(P.w * s, len, 1); Q.updateMatrix(); m.setMatrixAt(k, Q.matrix); }
+//  群れの一人ずつの攻撃の体の動き（全ステージ共通）：棒立ちで腕だけ動かさない。踏み込み・腰を落とす・体を傾ける・振りかぶる
+const CP = { step: 0, dip: 0, lean: 0, f: -1 };
+function crowdPose(o, a) { CP.step = 0; CP.dip = 0; CP.lean = 0; CP.f = -1; if (!(o.atk > 0)) return CP;
+  const w = o.close ? 'knife' : o.w, T = (w === 'bow' || w === 'xbow') ? 0.5 : 0.4, f = clamp(1 - o.atk / T, 0, 1), sn = Math.sin(f * Math.PI); CP.f = f;
+  const side = (o.hx || 0) * Math.cos(a) - (o.hz || 0) * Math.sin(a), sg = side >= 0 ? -1 : 1;   // 画面の上で敵のいる側へ傾ける
+  if (w === 'spear') { CP.step = sn * 0.75; CP.dip = sn * 0.08; CP.lean = sg * sn * 0.24; }   // 槍：踏み込んで腰を入れ、体ごと突く
+  else if (w === 'knife' || w === 'shield') { const thr = o.U && o.U.st !== 'fight' && o.w === 'knife' && !o.close; if (thr) { const wind = f < 0.4 ? f / 0.4 : 1 - (f - 0.4) / 0.6; CP.step = f < 0.4 ? -0.15 * wind : 0.35 * sn; CP.lean = f < 0.4 ? -sg * 0.2 * wind : sg * 0.3 * sn; } else { CP.step = sn * 0.6; CP.dip = sn * 0.07; CP.lean = sg * sn * 0.2; } }   // 懐刀・盾：盾を前に踏み込んで突く／投げナイフ：振りかぶって投げる
+  else if (w === 'dao') { if (f < 0.35) { const k = f / 0.35; CP.step = -0.12 * k; CP.lean = -sg * 0.22 * k; } else { const k = Math.sin((f - 0.35) / 0.65 * Math.PI); CP.step = 0.55 * k; CP.dip = 0.07 * k; CP.lean = sg * 0.34 * k; } }   // 大刀・薙刀：振りかぶって体ごと大きく振る
+  else if (w === 'boom') { if (f < 0.45) { const k = f / 0.45; CP.step = -0.15 * k; CP.lean = -sg * 0.26 * k; } else { const k = Math.sin((f - 0.45) / 0.55 * Math.PI); CP.step = 0.4 * k; CP.lean = sg * 0.32 * k; } }   // ブーメラン：大きく振りかぶって投げる
+  else if (w === 'bow' || w === 'xbow') { if (f < 0.75) { const k = Math.min(1, f / 0.25); CP.lean = -sg * 0.07 * k; CP.dip = 0.03 * k; } else { CP.lean = sg * 0.03; } }   // 弓：足を開いて構え、体で引き、放ってからの残心
+  return CP; }
 function hgDraw() { const cam = camera.position; HG.drawT++; const redo = HG.drawT % (LITE ? 12 : 8) === 0, every = LITE ? 2 : 1; if (HG.drawT % every) { if (typeof hgStkDraw === 'function') hgStkDraw(); return; } const W = HG.W, Q = HG_Q, PM = window.PROP_META || {};
   for (const k in HG.pg) { const G = HG.pg[k]; if (!G) continue; const w = G.h * G.asp; let dn = G.dnN || 0;
     for (const o of G.list) {
@@ -8135,18 +8157,19 @@ function hgDraw() { const cam = camera.position; HG.drawT++; const redo = HG.dra
         continue; }
       if (o.real) { if (o.drawn !== 2) { o.drawn = 2; hgPxPut(G, o, Q, null); W.spear.setMatrixAt(o.k, HG_Z0); hgZeroW(o); } continue; }
       const dx = cam.x - o.x, dz = cam.z - o.z, dd = dx * dx + dz * dz; if (dd > 40000 && !redo && o.drawn === 1 && !o.atk && !o.mv && !(o.reT > 0)) continue;   // 200m より遠く静かな者は数フレームおき
-      o.drawn = 1; const a = Math.atan2(dx, dz), cav = o.hk != null, terrY = (typeof KT !== 'undefined' && KT.on) ? ktY(o.x, o.z) : 0, y0 = (cav ? HG_RY : 0) + terrY, ls = o.atk > 0 ? Math.sin(o.atk / 0.4 * Math.PI) * 0.35 : 0, kb = o.kn > 0 ? -o.kn * 1.2 : 0, bob = o.mv ? Math.abs(Math.sin(o.stepT || 0)) * (cav ? 0.09 : 0.05) : 0;
-      let px = o.x + o.hx * (cav ? 0 : ls + kb), pz = o.z + o.hz * (cav ? 0 : ls + kb), rzR = o.kn > 0 ? 0.12 : (o.atk > 0 ? -0.06 : 0);
+      o.drawn = 1; const a = Math.atan2(dx, dz), cav = o.hk != null, terrY = (typeof KT !== 'undefined' && KT.on) ? ktY(o.x, o.z) : 0, y0 = (cav ? HG_RY : 0) + terrY, PO = crowdPose(o, a), ls = PO.step, kb = o.kn > 0 ? -o.kn * 1.2 : 0, bob = (o.mv ? Math.abs(Math.sin(o.stepT || 0)) * (cav ? 0.09 : 0.05) : 0) - (cav ? 0 : PO.dip);
+      let px = o.x + o.hx * (cav ? 0 : ls + kb), pz = o.z + o.hz * (cav ? 0 : ls + kb), rzR = o.kn > 0 ? 0.12 : (o.atk > 0 && !cav ? PO.lean : 0);
       if (o.reT > 0 && !cav) { const f = o.reT / 0.35; if (o.re === 'dodge') { px += Math.cos(a) * 0.55 * o.reS * f; pz -= Math.sin(a) * 0.55 * o.reS * f; rzR = -0.2 * o.reS * f; } else { const b = o.re === 'block' ? 0.2 : 0.3; px -= o.hx * b * f; pz -= o.hz * b * f; rzR = 0.1 * f; } }   // かわす（横へ）・受ける（のけぞる）・盾で受ける（押される）。血は出さない
       hgPxBillboard(G, o, px, y0 + bob, pz, a, rzR);
       const rx = Math.cos(a), rz = -Math.sin(a), s = G.h / 1.6, ww = o.w;   // 絵の右手（カメラから見て）
-      if (ww === 'spear') { const fight = o.U.st === 'fight' || cav || o.atk > 0 || o.U.horde && o.U.st === 'adv', el = o.atk > 0 ? 0.05 : fight ? 0.25 : 1.25, th = o.atk > 0 ? Math.sin(o.atk / 0.4 * Math.PI) * 0.7 : 0;   // 槍：ふだんは立て、戦いでは前へ倒し、突くときは前へ
+      if (ww === 'spear') { const fight = o.U.st === 'fight' || cav || o.atk > 0 || o.U.horde && o.U.st === 'adv', el = o.atk > 0 ? 0.05 : fight ? 0.25 : 1.25, th = o.atk > 0 ? Math.sin(o.atk / 0.4 * Math.PI) * 0.9 : 0;   // 槍：ふだんは立て、戦いでは前へ倒し、突くときは前へ
         Q.position.set(px + rx * w * 0.28 + o.hx * th, y0 + 0.95 * s + bob, pz + rz * w * 0.28 + o.hz * th); Q.rotation.set(-el, Math.atan2(o.hx, o.hz), 0, 'YXZ'); Q.scale.set(1, 1, 1); Q.updateMatrix(); W.spear.setMatrixAt(o.k, Q.matrix); }
-      else if (ww === 'bow') { const dr = o.atk > 0; if (PM.yumi) hgProp(W.yumi, o.wi, PM.yumi, px + rx * w * (dr ? 0.04 : 0.3), y0 + (dr ? 1.0 : 0.85) * s, pz + rz * w * (dr ? 0.04 : 0.3), a, dr ? 0 : 0.1, s * 0.85); }   // 弓：他の面と同じ黒漆の和弓の写真。射るときは体の前に立てる
+      else if (ww === 'bow' && o.close && W.kai && (o.ki != null || HG.wn.kai < W.kai.count)) { if (o.ki == null) o.ki = HG.wn.kai++; W.yumi.setMatrixAt(o.wi, HG_Z0); const th = o.atk > 0; if (PM.kaiken) hgProp(W.kai, o.ki, PM.kaiken, px + rx * w * (th ? 0.36 : 0.3) + o.hx * (th ? 0.25 : 0), y0 + (th ? 1.0 : 0.85) * s, pz + rz * w * (th ? 0.36 : 0.3) + o.hz * (th ? 0.25 : 0), a, th ? -1.2 : 0.45, s * 1.5); }   // 弓の者が詰められた：弓を背に回し懐刀
+      else if (ww === 'bow') { if (o.ki != null) W.kai.setMatrixAt(o.ki, HG_Z0); const dr = o.atk > 0; if (PM.yumi) hgProp(W.yumi, o.wi, PM.yumi, px + rx * w * (dr ? 0.04 : 0.3), y0 + (dr ? 1.0 : 0.85) * s, pz + rz * w * (dr ? 0.04 : 0.3), a, dr ? 0 : 0.1, s * 0.85); }   // 弓：他の面と同じ黒漆の和弓の写真。射るときは体の前に立てる
       else if (ww === 'xbow') { const sh = o.atk > 0; Q.position.set(px + o.hx * 0.3 + rx * w * 0.12, y0 + (sh ? 1.12 : 0.9) * s, pz + o.hz * 0.3 + rz * w * 0.12); Q.rotation.set(sh ? -0.04 : 0.35, Math.atan2(o.hx, o.hz), 0, 'YXZ'); Q.scale.set(s, s, s); Q.updateMatrix(); W.xbow.setMatrixAt(o.wi, Q.matrix); }   // 弩：胸の前に構え、射るときは肩の高さで水平に
-      else if (ww === 'dao') { const ph = o.atk > 0 ? 1 - o.atk / 0.4 : -1, fight = o.U.st === 'fight' || o.U.st === 'adv', rzz = ph >= 0 ? 0.9 - ph * 2.3 : (fight ? 0.55 : 0.18); if (PM.naginata) hgProp(W.nagi, o.wi, PM.naginata, px + rx * w * 0.3, y0 + 0.85 * s, pz + rz * w * 0.3, a, rzz, s * 0.9); }   // 大刀：振りかぶって斜めに振り下ろす
-      else if (ww === 'knife' || ww === 'shield') { const th = o.atk > 0; if (PM.kaiken) hgProp(W.kai, o.wi, PM.kaiken, px + rx * w * (th ? 0.36 : 0.3), y0 + (th ? 1.05 : 0.82) * s, pz + rz * w * (th ? 0.36 : 0.3), a, th ? -1.1 : 0.45, s * 1.5); }
-      if (ww === 'shield') { Q.position.set(px + o.hx * 0.34, y0 + 0.66 * s + bob, pz + o.hz * 0.34); Q.rotation.set(0, Math.atan2(o.hx, o.hz), 0, 'YXZ'); Q.scale.set(s, s, s); Q.updateMatrix(); W.shield.setMatrixAt(o.si, Q.matrix); }   // 盾は敵の側に構える
+      else if (ww === 'dao') { const ph = o.atk > 0 ? 1 - o.atk / 0.4 : -1, fight = o.U.st === 'fight' || o.U.st === 'adv', rzz = ph >= 0 ? (ph < 0.35 ? 0.9 + ph / 0.35 * 0.7 : 1.6 - (ph - 0.35) / 0.65 * 3.2) : (fight ? 0.55 : 0.18); if (PM.naginata) hgProp(W.nagi, o.wi, PM.naginata, px + rx * w * 0.3, y0 + 0.85 * s, pz + rz * w * 0.3, a, rzz, s * 0.9); }   // 大刀：振りかぶって斜めに振り下ろす
+      else if (ww === 'knife' || ww === 'shield') { const th = o.atk > 0; if (PM.kaiken) hgProp(W.kai, o.wi, PM.kaiken, px + rx * w * (th ? 0.36 : 0.3) + o.hx * (th ? 0.25 : 0), y0 + (th ? 1.05 : 0.82) * s, pz + rz * w * (th ? 0.36 : 0.3) + o.hz * (th ? 0.25 : 0), a, th ? -1.2 : 0.45, s * 1.5); }
+      if (ww === 'shield') { Q.position.set(px + o.hx * (o.atk > 0 ? 0.5 : 0.34), y0 + 0.66 * s + bob, pz + o.hz * 0.34); Q.rotation.set(0, Math.atan2(o.hx, o.hz), 0, 'YXZ'); Q.scale.set(s, s, s); Q.updateMatrix(); W.shield.setMatrixAt(o.si, Q.matrix); }   // 盾は敵の側に構える
       else if (ww === 'boom') { const th = o.atk > 0; Q.position.set(px + rx * w * 0.32, y0 + (th ? 1.25 : 0.95) * s, pz + rz * w * 0.32); Q.rotation.set(th ? 0.2 : 1.2, a, th ? -0.6 : 0.3, 'YXZ'); Q.scale.set(1.5 * s, 1.5 * s, 1.5 * s); Q.updateMatrix(); W.boom.setMatrixAt(o.wi, Q.matrix); }
       if (cav) { Q.position.set(o.x, bob * 0.4, o.z); Q.rotation.set(0, Math.atan2(o.hx, o.hz), 0, 'YXZ'); Q.scale.set(1, 1, 1); Q.updateMatrix(); W.horse.setMatrixAt(o.hk, Q.matrix); } }
     if (G.dn) { for (const o of G.dl) { if (o.dI < 0 || (!redo && !o.dRedo)) continue; o.dRedo = false; const dx = cam.x - o.x, dz = cam.z - o.z; HG_QS.position.set(o.x, ((typeof KT !== 'undefined' && KT.on) ? ktY(o.x, o.z) : 0) + 0.02, o.z); HG_QS.rotation.set(0, Math.atan2(dx, dz), 0, 'XYZ'); HG_QS.scale.set(G.dw, G.dh, 1); HG_QS.updateMatrix(); G.dn.setMatrixAt(o.dI, HG_QS.matrix); }
@@ -34157,7 +34180,7 @@ function hitSurface(e, pt, from) {
 function stickArrow(e, pt, dir, tpl, back) {
   const d = dir.clone().normalize(), p = e.s.position;
   const hz = new V3(-d.x, 0, -d.z); if (hz.lengthSq() < 1e-6) hz.set(0, 0, 1); hz.normalize();
-  const m = tpl || (KS2.on || SGK.on || KOS.on ? arrowWar : arrowTpl.player).clone();
+  const m = tpl || arrowWar.clone();
   const surf = new V3(p.x + hz.x * 0.1, clamp(pt.y, e.baseY + 0.2, e.baseY + e.figH * 0.92), p.z + hz.z * 0.1);
   m.quaternion.setFromUnitVectors(Z, d);
   m.position.copy(surf).addScaledVector(d, back != null ? -back : -0.36); m.updateMatrixWorld(true);
@@ -38689,7 +38712,7 @@ const arrowWar = (() => { const parts = [[new THREE.CylinderGeometry(0.012, 0.01
   const g = new THREE.Group(); g.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true }))); return g; })();   // 決戦2：尖った鉄の鏃   // 決戦2：尖った鉄の鏃
 const Z = new V3(0, 0, 1);
 function addArrow(team, pos, vel, extra) {
-  const m = (KS2.on || SGK.on || KOS.on ? arrowWar : arrowTpl[team]).clone(); m.position.copy(pos); scene.add(m);
+  const m = arrowWar.clone(); m.position.copy(pos); scene.add(m);
   m.quaternion.setFromUnitVectors(Z, tmp.copy(vel).normalize());
   arrows.push(Object.assign({ m, vel, team, stuck: false, life: 0 }, extra));
   if (arrows.length > 120) { const a = arrows.shift(); scene.remove(a.m); }
@@ -39142,8 +39165,8 @@ function updateTargetInfo(dt) {
     const html = HG.on && (t.hgU || t.hgFake || t.hgO || hgUnitOf(t)) ? hgHoverHtml(t, pic) : HS.on && (t.hsU || t.hsFake || t.hsO) ? hsHoverHtml(t, pic) : FRF.on && (t.frfU || t.frfFake || t.frfO) ? frfHoverHtml(t, pic) : KS2.on && t.ks2 ? (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${t.team === 'blue' ? '#7cc0ff' : '#ffa040'}">${t.team === 'blue' ? '王国軍・' + ((t.ks2U && t.ks2U.name) || '') : '反乱軍・' + ks2TagPre(t)}</u><b>${t.ukTag || t.prof.name}</b><span>${t.P.desc}・${Math.round((t.figH || 1.6) * 100)}cm</span>` + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, t.hp / t.hpMax * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`) : PAL.on ? (pic ? `<img src="${pic}" alt="">` : '') + `${tm}<b>${t.ukTag || t.prof.name}</b><span>${t.P.desc}・${Math.round((t.figH || 1.6) * 100)}cm</span>` : t.ukInfo ? ukTargetHtml(t, pic) : (pic ? `<img src="${pic}" alt="">` : '') + `${tm}${t.sq && !disg ? `<small class="sq">${sqDisp(t.sq)}${t.sq.leader === t ? '・隊長' : ''}${t.sq.cmd ? '・侍大将の麾下' : ''}</small>` : t.runner || t.wasRunner || t.saiRunner ? '<small class="sq">伝令</small>' : t.medic ? '<small class="sq">医務班</small>' : ''}<b>${t.prof.name}</b><span>${t.P.desc}・${t.medic ? (t.role === 'surgeon' ? '外科医' : '看護師') : t.fluter ? '笛役' : t.runner || t.wasRunner || t.saiRunner ? '伝令' : t.ojou ? '秘書課・侍大将' : t.secretary || t.wasSecretary || t.sec2 || t.wasSec2 || t.aide || t.wasAide || t.wasOjou ? '秘書課' : t.kind === 'archer' ? '弓兵' : '近接兵'}　${t.prof.cm}cm</span>` +
       (dead ? '<em>戦死判定</em>' : `<i style="width:${Math.max(0, t.hp / t.hpMax * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`);
     if (el._h !== html) { el.innerHTML = html; el._h = html; }
-    el.style.opacity = Math.min(1, targetHold * 3);
-  } else el.style.opacity = 0;
+    el.style.opacity = Math.min(1, targetHold * 3); if (!el._on) { el._on = 1; document.documentElement.classList.add('tgton'); }
+  } else { el.style.opacity = 0; if (el._on) { el._on = 0; document.documentElement.classList.remove('tgton'); } }
 }
 
 // ---- 演出用のキャンバス（扇の風など） ----

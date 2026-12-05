@@ -34107,7 +34107,7 @@ function synthWalk(g) {
   } catch (err) { return null; }
   return { key: 'walk_side', seq: [0, 1, 2, 3, 4, 5], n: 6, steps: 2, contact: 0, frs };
 }
-const ASSET_V = '20261205g';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
+const ASSET_V = '20261205h';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
 function loadFrames(done) {
   const meta = window.FRAME_META || {}, data = window.FRAME_DATA || {};
   const useFiles = /^https?:/.test(location.protocol), loader = new THREE.TextureLoader();
@@ -39344,7 +39344,7 @@ function updateHud(dt) {
   $('popup').style.transform = `translate(-50%,${-50 - (0.9 - Math.max(0, popupTimer)) * 40}%)`;
   hitTimer -= dt; $('hitmark').style.opacity = hitTimer > 0 ? 1 : 0;
   player.hurtT -= dt; $('hurt').style.opacity = Math.max(0, player.hurtT * 1.6) + (player.hp < 25 ? 0.25 + Math.sin(time * 5) * 0.1 : 0);
-  updateTargetInfo(dt); namedSweep(dt); kskTick(dt); hpInvariant(dt);
+  updateTargetInfo(dt); namedSweep(dt); kskTick(dt); hpInvariant(dt); svTick();
   // レーダー
   const R = 75, sc = R / 45;
   radar.clearRect(0, 0, 150, 150);
@@ -46281,4 +46281,115 @@ requestAnimationFrame(frame);
 window.__doorSet = (d, o, by) => doorSet(d, o, by);
 if (TEST) window.__cx = src => eval(src);   // テスト用：内部の変数を読む
 window.__game = { get HOLDEND(){return HOLDEND;}, holdEnd, holdEndGo, holdEndOk, get FRF(){return typeof FRF!=='undefined'?FRF:null;},  get SD(){return typeof SD!=="undefined"?SD:null;}, get AM(){return typeof AM!=="undefined"?AM:null;}, get PAL(){return typeof PAL!=="undefined"?PAL:null;}, get KG(){return typeof KG!=="undefined"?KG:null;}, camera, scene, get PARRY_LOG() { return PARRY_LOG; }, pickGirl: (k) => pickGirl(k), jpMobLooks: () => jpMobLooks(), jpMobDeal: (t) => jpMobDeal(t), jpMobPool: () => jpMobPool(), ks2KLook: (a) => ks2KLook(a), ks2PickLook: (k) => ks2PickLook(k), KS2_UNITS, ks2TalkNear: () => ks2TalkNear(), get NAMED_BAD(){return NAMED_BAD;}, get KS2(){return KS2;}, ks2View, ks2PxKill, killEnemy, get HPS(){return HP;}, tagNear, updateKs2, ks2Counts, ks2Go, get FB(){return FB;}, get updateFb(){return updateFb;}, get AB(){return AB;}, get CV(){return typeof CV!=="undefined"?CV:null;}, get CVB(){return { cvOyReunion, cvFinalBoom, cvChainStart, cvFallSpawn, cvLbStep, cvFallStep, get K(){return CV.sk;}, cvBoardStart, cvBoardStep, cv3React, cvAbandonStart, get B(){return CV.board;} };}, get CVFX(){return { cvfPlay, CVF_FUN, cvfAskMenu, cvfProf, cvfStage, cvGid, CVF_SEAT };}, get FRS(){return FRS;}, memInfo: () => memInfo(), renderer, scene, stageRoot, ground, get stage(){return stageName;}, get state(){return state;}, get enemies(){return enemies;}, get bodies(){return bodies;}, get hq(){return hq;}, get player(){return player;}, SEC_REQ, inHQ, startGame, damageEnemy, AIRPORT, airportUpdate, airportSpawnForces, SMOKE, KNIFE, castleGateBreak, castleLOS, castleCanTarget, chooseTarget, smokeCloud, playerThrowKnife, carDbg: () => { const L = []; for (const o of enemies) { const [lx, lz] = carL(o.s.position.x, o.s.position.z); if (Math.abs(lx) < 3 && lz > -3 && lz < 6) L.push([o.prof.name, o.state, +lx.toFixed(2), +lz.toFixed(2), !!o.guard, !!o.secretary, !!o.aide, o === CAR.driver]); } for (const o of bodies) { const [lx, lz] = carL(o.s.position.x, o.s.position.z); if (Math.abs(lx) < 3 && lz > -3 && lz < 6) L.push(['body', +lx.toFixed(2), +lz.toFixed(2)]); } return L; }, BEACH, TRENCH, ISLAND, updateIsland, islandPlaza, trenchCharge, CAR, MG, BH, PLAINMG, plainMGUpdate, plainMGCrewEnsure, isUp, cataSit, carUse, carCommand, carNear, carOn, groundH, boatAt, kingSay, beachLand, keiSit, keiUse, keiDrop, keiBeside, keiCount, updateKei, beachHqBrain, mgShot, updateCar, GUARD, YARI, CASTLE, CS, castleRegion, castleRoute, castleUse, castleSpring, updateCastle, get lean() { return { LEAN_P }; }, get drawCalls() { return renderer.info.render.calls; }, get tris() { return renderer.info.render.triangles; }, PLANE, PL, pileAt, planeAmbush, plCellAt, planeRoute, hq: () => hq, squads, runners, SQ, updateSquads, AMMO_MAX, tagLabel, showSquadReport, pauseGame, resumeGame, AudioGuard, ladders, floors, boxes, ladPts, tryClimb, startClimb, tgtFloor, ladderTo, get gtime() { return time; }, ojou, OJOU_REQ, enemyShoot, seiranSync, spawnEnemy, FOLLOW, Talk, seirans, seiranWave, aides, updateAides, MOTION, Mo, sec2, SEC2_REQ, get menuWho() { return menuWho; }, medics, medPost, revivePatient, get state() { return state; }, towers, sayRemark, sec, SEC_REQ, openSecMenu, closeSecMenu, inHQ, get menuOpen() { return menuOpen; }, get allyStance() { return allyStance; }, GIRLS, get framesLoaded() { return framesLoaded; }, get stage() { return builtStage; }, MTN, perches, VoicePack, player, get enemies() { return enemies; }, get bodies() { return bodies; }, get wave() { return wave; }, get texLoaded() { return texLoaded; }, MOBILE, touch, get arrows() { return arrows; }, covers, colliders, SPR, startGame, damageEnemy, startWave, startEscort, askMeal, orderMeal, onigiriRemark, fluter, Sfx, MECH, toggleGod, seatPose, seatCtxOf, fumi, FUMI_REQ, REC, sysop, SYSOP_REQ, medics, killEnemy: (e, f) => killEnemy(e, f), hurtPlayer, updateMech, mechSit, mechPuncture, mechTireHit, mechFix, mechUse, mechCrew, mechPark, mechWave, lordSecTalk, mechClimb, mechMarch, mechVehicles, updateEnemies, updatePlayer, spawnAlly, waveUpdate, DUAL, updateDual, routeTo };
+// ===== 戦いの途中のセーブ（IndexedDB）：その瞬間をそのまま残し、つづきから同じ瞬間に戻る。拠点争奪の野・平原の大会戦 =====
+const SAVE_STAGES = { kyoten: 1, heigen: 1 };
+const SAVE = { db: null, has: null, busy: false, log: [] };
+function svDb() { return new Promise((res, rej) => { if (SAVE.db) return res(SAVE.db); if (!window.indexedDB) return rej(new Error('IndexedDB なし')); const q = indexedDB.open('onna_save', 1); q.onupgradeneeded = () => { q.result.createObjectStore('s'); }; q.onsuccess = () => { SAVE.db = q.result; res(SAVE.db); }; q.onerror = () => rej(q.error); }); }
+async function svPut(k, v) { const db = await svDb(); return new Promise((res, rej) => { const t = db.transaction('s', 'readwrite'); t.objectStore('s').put(v, k); t.oncomplete = () => res(true); t.onerror = () => rej(t.error); }); }
+async function svGet(k) { const db = await svDb(); return new Promise((res, rej) => { const t = db.transaction('s', 'readonly'), q = t.objectStore('s').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+function svPal() { return (KT.on && KT.pal) ? KT.pal : HG.pal; }   // 三条の輿（拠点の野は KT.pal、平原は HG.pal）
+function svOk() { return state === 'play' && SAVE_STAGES[builtStage] && typeof HG !== 'undefined' && HG.on && HG.px && !(KT.on ? KT.done : HG.done); }
+// ---- 参照を番号に（隊・兵・名のある者・拠点） ----
+function svUKeys(L) { const n = {}, M = new Map(); for (const u of L) { const b = u.team + '|' + u.name; n[b] = (n[b] || 0) + 1; M.set(u, b + '#' + n[b]); } return M; }   // 隊の鍵：陣営・名前・同名の何番目か（作り直した面の隊と照らす）
+function svCtx() { const U = [...HG.UB, ...HG.UO], uK = svUKeys(U), uI = new Map(U.map((u, i) => [u, i])), oI = new Map(HG.px.map((o, i) => [o, i])), bI = new Map((KT.on ? KT.bases : []).map(b => [b, b.id])), eK = new Map(); const seen = {};
+  for (const e of HG.real) { const b = (e.hgK || e.ks2Named || '') + '|' + (uK.get(e.hgU) || '-') + '|' + (e.ks2Title || e.ukTag || '') + '|' + (e.hgO && e.hgO.medic ? 'm' : ''); seen[b] = (seen[b] || 0) + 1; eK.set(e, b + '#' + seen[b]); }
+  return { U, uI, oI, bI, eK, uK }; }
+function svEnc(v, C, d) { if (v == null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return (typeof v === 'number' && !isFinite(v)) ? null : v;
+  if (typeof v === 'function' || d > 4) return undefined;
+  if (C.uI.has(v)) return { $u: C.uI.get(v) }; if (C.oI.has(v)) return { $o: C.oI.get(v) }; if (C.eK.has(v)) return { $e: C.eK.get(v) }; if (C.bI.has(v)) return { $b: C.bI.get(v) };
+  if (Array.isArray(v)) { const a = []; for (const x of v) { const y = svEnc(x, C, d + 1); a.push(y === undefined ? null : y); } return a; }
+  if (Object.getPrototypeOf(v) !== Object.prototype) return undefined;   // THREE・Set・Map など
+  const o = {}; for (const k in v) { const y = svEnc(v[k], C, d + 1); if (y !== undefined) o[k] = y; } return o; }
+function svDec(v, R) { if (v == null || typeof v !== 'object') return v; if (Array.isArray(v)) return v.map(x => svDec(x, R));
+  if ('$u' in v) return R.U[v.$u] || null; if ('$o' in v) return R.O[v.$o] || null; if ('$e' in v) return R.E.get(v.$e) || null; if ('$b' in v) return (KT.bases || []).find(b => b.id === v.$b) || null;
+  const o = {}; for (const k in v) o[k] = svDec(v[k], R); return o; }
+const SV_SKIP_U = new Set(['mem', 'flag', 'hitBy', 'sl', '_slN']);
+const SV_SKIP_O = new Set(['G', 'real', 'i', 'k', 'wi', 'si', 'ki', 'hk', 'chasing']);
+const SV_SKIP_HG = new Set(['px', 'B', 'O', 'UB', 'UO', 'pg', 'by', 'real', 'rl', 'later', 'grid', 'tr', 'W', 'dg', 'nm', 'veh', 'stuck', 'stkIm', 'chN', 'pal', 'lkB', 'lkO', 'flagM', 'bmM', 'cnt', 'wn', 'total', 'cavN', 'sim', 'drawT', 'lkI', 'duel', 'ringL']);
+const SV_SKIP_KT = new Set(['bases', 'pal', 'flagG', 'misaki', 'ground', '_paths', 'sitQ', 'gen', 'on']);
+function svPlainOf(obj, skip, C) { const o = {}; for (const k in obj) { if (skip.has(k)) continue; const y = svEnc(obj[k], C, 0); if (y !== undefined) o[k] = y; } return o; }
+function svSnap() {
+  const C = svCtx(), pp = player.pos;
+  const units = C.U.map(U => svPlainOf(U, SV_SKIP_U, C));
+  const mobs = HG.px.map(o => { const s = svPlainOf(o, SV_SKIP_O, C); if (o.real && isUp(o.real)) { const p = o.real.s.position; s.x = p.x; s.z = p.z; s.hp = Math.max(0.5, o.real.hp); } if (!o.alive && o.dI === -2) s.dI = -1; return s; });
+  const named = HG.real.map(e => { const p = e.s.position, o = e.hgO; return { key: C.eK.get(e), x: p.x, y: p.y, z: p.z, ry: e.s.rotation.y, hp: e.hp, hpMax: e.hpMax, down: e.state === 'down', o: o && !C.oI.has(o) ? svPlainOf(o, SV_SKIP_O, C) : null }; });
+  const bases = KT.on ? KT.bases.map(B => ({ id: B.id, team: B.team, capT: B.capT, helpT: B.helpT, yellT: B.yellT || 0, gar: B.gar && C.uI.has(B.gar) ? C.uI.get(B.gar) : -1 })) : [];
+  const pl = {}; for (const k in player) { const v = player[k]; if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') pl[k] = isFinite(v) || typeof v !== 'number' ? v : 0; } pl.px = pp.x; pl.py = pp.y; pl.pz = pp.z;
+  return { v: 1, ver: ASSET_V, at: Date.now(), stage: builtStage, mode: (typeof stageModes !== 'undefined' && stageModes[builtStage]) || null,
+    HG: svPlainOf(HG, SV_SKIP_HG, C), KT: KT.on ? svPlainOf(KT, SV_SKIP_KT, C) : null, kt: KT.on, units, mobs, named, bases, player: pl,
+    cmd: HG.cmd ? C.eK.get(HG.cmd) : null, gen: KT.on && KT.gen ? C.eK.get(KT.gen) : null, bgmUp: !!BGM_ST.up, pal: svPal() ? svPlainOf(svPal(), new Set(['g']), C) : null,
+    count: { b: HG.B.filter(o => o.alive).length, o: HG.O.filter(o => o.alive).length, res: KT.on && KT.res ? { blue: KT.res.blue, orange: KT.res.orange } : null, lost: [HG.lostB, HG.lostO], bodies: HG.px.filter(o => !o.alive).length } };
+}
+async function svSave() {
+  if (!svOk() || SAVE.busy) return false; SAVE.busy = true;
+  try { const S = svSnap(); await svPut('slot1', S); SAVE.has = { stage: S.stage, at: S.at }; popup('セーブしました（' + (STAGES[S.stage] ? STAGES[S.stage].name : S.stage) + '　' + Math.floor(HG.t / 60) + '分' + Math.floor(HG.t % 60) + '秒）'); popupTimer = 2.2; SAVE.log.push(['save', Math.round(HG.t), S.count]); svTitleBtn(); return S.count; }
+  catch (e) { popup('セーブできませんでした'); popupTimer = 2.2; SAVE.log.push(['saveErr', String(e)]); return false; } finally { SAVE.busy = false; }
+}
+// ---- 戻す：面を作り直してから、隊・兵・名のある者・拠点・時計をその瞬間に ----
+function svMuted(f) { const keep = { hgSay, ks2Say, showBanner, hsKing, kosZh, hgZh, ktLine, ktZhO }; const nop = () => false; hgSay = ks2Say = showBanner = hsKing = kosZh = hgZh = ktLine = ktZhO = nop; try { return f(); } finally { ({ hgSay, ks2Say, showBanner, hsKing, kosZh, hgZh, ktLine, ktZhO } = keep); } }
+function svAddMob(U, s) { const G = hgGroup(s.gid) || hgGroup((s.team === 'orange' ? HG.lkO : HG.lkB)[0]); if (!G) return null;
+  const o = Object.assign({}, s, { U, G, gid: G.gid, i: G.list.length, k: HG.px.length, real: null, chasing: null });
+  { const N = HG.wn, w = o.w; if (w === 'bow') o.wi = N.bow++; else if (w === 'xbow') o.wi = N.xb++; else if (w === 'dao') o.wi = N.dao++; else if (w === 'boom') o.wi = N.boom++; else if (w === 'knife' || w === 'shield') o.wi = N.kai++; if (w === 'shield') o.si = N.sh++; }
+  if (U.kind === 'cav') o.hk = HG.cavN++; G.list.push(o); G.im.count = G.list.length; if (U.mem) U.mem.push(o); HG.px.push(o); (o.team === 'blue' ? HG.B : HG.O).push(o); HG.total[o.team]++; return o; }
+function svApply(S) {
+  return svMuted(() => {
+    // 1) 実体化している兵を群れへ戻し、群れを空に
+    for (const e of HG.rl.slice()) { try { hgDemote(e); } catch (_) {} } HG.rl = [];
+    for (const k in HG.pg) { const G = HG.pg[k]; if (G) { G.list = []; G.im.count = 0; if (G.dl) G.dl = []; } }
+    HG.px = []; HG.B = []; HG.O = []; HG.dg = new Map(); HG.total = { blue: 0, orange: 0 }; HG.cavN = 0; HG.wn = { bow: 0, xb: 0, dao: 0, boom: 0, kai: 0, sh: 0 }; if (HG.chN) HG.chN.clear(); HG.later = []; HG.tr = [];
+    // 2) 隊：作り直した面の隊を順に使い、足りない分（援軍・新しい守備）は作る
+    const old = [...HG.UB, ...HG.UO], U = [];
+    const oK = svUKeys(old), byK = new Map(); for (const [u, k] of oK) byK.set(k, u); const sK = {};
+    S.units.forEach((s, i) => { const kb = s.team + '|' + s.name; sK[kb] = (sK[kb] || 0) + 1; let u = byK.get(kb + '#' + sK[kb]) || null; if (u) byK.delete(kb + '#' + sK[kb]); if (!u) { u = { hitBy: new Set(), mem: [] }; u.flag = s.st === 'gone' ? null : hgFlag(s.team); } u.mem = []; U.push(u); });
+    for (const u of old) if (!U.includes(u) && u.flag && u.flag.parent) u.flag.parent.remove(u.flag);
+    HG.UB = U.filter((u, i) => S.units[i].team === 'blue'); HG.UO = U.filter((u, i) => S.units[i].team !== 'blue');
+    // 3) 兵
+    const O = S.mobs.map(s => svAddMob(U[s.U && s.U.$u != null ? s.U.$u : 0], Object.assign({}, s, { U: null })));
+    // 4) 名のある者（作り直した面と同じ鍵で照らす）
+    const C = svCtx(); const E = new Map(); for (const [e, k] of C.eK) E.set(k, e);
+    const R = { U, O, E };
+    S.units.forEach((s, i) => { const u = U[i]; for (const k in s) u[k] = svDec(s[k], R); u.mem = O.filter(o => o && o.U === u); });
+    // 名のある者の代理（hgO）を隊へ戻す
+    for (const e of HG.real) { const o = e.hgO; if (o && o.U && o.U.mem && !o.U.mem.includes(o)) o.U.mem.push(o); }
+    O.forEach((o, i) => { if (!o) return; const s = S.mobs[i]; for (const k in s) if (!SV_SKIP_O.has(k) && k !== 'U' && k !== 'gid') o[k] = svDec(s[k], R); if (!o.alive) { if (o.dI !== -1) o.dI = -1; const kk = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(kk); if (!L) HG.dg.set(kk, L = []); L.push(o); } });
+    let nOk = 0;
+    for (const s of S.named) { const e = E.get(s.key); if (!e) { SAVE.log.push(['noNamed', s.key]); continue; } nOk++;
+      e.s.position.set(s.x, s.y, s.z); e.s.rotation.y = s.ry || 0; if (e.baseY != null) e.baseY = s.y;
+      if (s.o && e.hgO) { for (const k in s.o) if (!SV_SKIP_O.has(k)) e.hgO[k] = svDec(s.o[k], R); e.hgO.real = e; }
+      if (s.down && isUp(e)) { e.quietDeath = true; try { damageEnemy(e, 999, e.s.position.clone(), false, null, null); } catch (_) { e.hp = 0; e.state = 'down'; } if (e.hgO) e.hgO.alive = false; }
+      else if (!s.down) { e.hp = s.hp; e.hpMax = s.hpMax || e.hpMax; if (e.hgO && e.hgO.stk && e.hgO.stk.length && typeof hgStkToReal === 'function') { try { hgClearStuck(e); e.hgO.stk = svDec(s.o ? s.o.stk : [], R) || []; hgStkToReal(e.hgO, e); } catch (_) {} } } }
+    // 5) 時計・数・旗
+    for (const k in S.HG) HG[k] = svDec(S.HG[k], R);
+    if (S.kt && S.KT) { for (const k in S.KT) KT[k] = svDec(S.KT[k], R);
+      for (const b of S.bases) { const B = KT.bases.find(x => x.id === b.id); if (!B) continue; ktSetFlag(B, b.team); B.capT = b.capT; B.helpT = b.helpT; B.yellT = b.yellT; B.gar = b.gar >= 0 ? U[b.gar] : null; if (KT.ph === 'battle' && KT.flagG) KT.flagG.visible = false; } }
+    if (S.cmd && E.get(S.cmd)) HG.cmd = E.get(S.cmd); if (S.gen && E.get(S.gen)) KT.gen = E.get(S.gen);
+    { const pal = svPal(); if (S.pal && pal) { for (const k in S.pal) pal[k] = svDec(S.pal[k], R); pal.car = (pal.car || []).filter(Boolean); if (pal.g) { pal.g.position.set(pal.x, hgGY(pal.x, pal.z), pal.z); pal.g.rotation.y = pal.yaw || 0; } const e = HG.by && HG.by.sanjo; if (e && !pal.ride) { e.passive = false; e.hgPal = false; } } }
+    // 6) 殿
+    const P = S.player; for (const k in P) if (k in player && typeof player[k] !== 'object') player[k] = P[k]; player.pos.set(P.px, P.py, P.pz); if (player.vel) player.vel.set(0, 0, 0); player.terrOk = null;
+    BGM_ST.up = !!S.bgmUp; BGM_ST.k = bgmKey(); BGM_ST.t = HG.t;
+    { const W = HG.W, N = HG.wn; if (W) { W.yumi.count = Math.max(1, N.bow); W.xbow.count = Math.max(1, N.xb); W.nagi.count = Math.max(1, N.dao); W.boom.count = Math.max(1, N.boom); W.kai.count = Math.max(1, N.kai); W.shield.count = Math.max(1, N.sh); } }
+    for (const u of U) { if (u.flag && !u.flag.parent && u.st !== 'gone') stageRoot.add(u.flag); try { hgSlotAll(u); } catch (_) {} }
+    HG.cnt = null; HG.lodT = 0; hgGridBuild();
+    const c = { b: HG.B.filter(o => o.alive).length, o: HG.O.filter(o => o.alive).length, res: KT.on && KT.res ? { blue: KT.res.blue, orange: KT.res.orange } : null, lost: [HG.lostB, HG.lostO], bodies: HG.px.filter(o => !o.alive).length, named: nOk + '/' + S.named.length };
+    SAVE.log.push(['load', Math.round(HG.t), c]); return c;
+  });
+}
+async function svLoad() {
+  let S = null; try { S = await svGet('slot1'); } catch (e) { SAVE.log.push(['loadErr', String(e)]); }
+  if (!S || !SAVE_STAGES[S.stage]) { popup('セーブがありません'); popupTimer = 2; return false; }
+  if (typeof selectStage === 'function') selectStage(S.stage); else stageName = S.stage;
+  if (S.mode && typeof stageModes !== 'undefined') stageModes[S.stage] = S.mode;
+  SAVE.loading = true; startGame();
+  for (let i = 0; i < 60 && !(HG.on && HG.px && HG.px.length && builtStage === S.stage); i++) await new Promise(r => setTimeout(r, 250));
+  const c = svApply(S); SAVE.loading = false;
+  showBanner('つづきから', (STAGES[S.stage] ? STAGES[S.stage].name : S.stage) + '　' + Math.floor(HG.t / 60) + '分' + Math.floor(HG.t % 60) + '秒から'); bannerTimer = 2.4;
+  return c;
+}
+// ---- ボタン：戦いの間は「セーブ」、タイトルには「つづきから」 ----
+function svBtn() { let b = $('saveBtn'); if (!b) { b = document.createElement('button'); b.id = 'saveBtn'; b.type = 'button'; b.textContent = 'セーブ'; b.className = 'serif'; b.style.cssText = 'position:fixed;z-index:40;top:12px;right:calc(196px + var(--sar, 0px));width:58px;height:44px;font-size:13px;border-radius:10px;border:1px solid rgba(232,217,168,.6);background:rgba(20,16,12,.6);color:#f0e6c8;display:none';   /* 一時停止の左隣 */ b.addEventListener('click', e => { e.stopPropagation(); svSave(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); document.body.appendChild(b); } return b; }
+function svTick() { const b = svBtn(), on = svOk() && !document.body.classList.contains('paused'); const d = on ? 'block' : 'none'; if (b.style.display !== d) b.style.display = d; }
+async function svTitleBtn() { const b = $('contBtn'); if (!b) return; if (SAVE.has == null) { try { const S = await svGet('slot1'); SAVE.has = S ? { stage: S.stage, at: S.at } : false; } catch (_) { SAVE.has = false; } } b.style.display = SAVE.has && SAVE_STAGES[SAVE.has.stage] ? 'inline-block' : 'none'; if (SAVE.has) b.title = (STAGES[SAVE.has.stage] ? STAGES[SAVE.has.stage].name : '') + '（' + new Date(SAVE.has.at).toLocaleString('ja-JP') + '）'; }
+if ($('contBtn')) $('contBtn').onclick = () => { svLoad(); };
+svTitleBtn();
+if (TEST) window.__sv = { svSave, svLoad, svSnap, svApply, svGet, SAVE };
 })();

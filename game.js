@@ -2244,7 +2244,7 @@ const Sfx = {
     this.noise = b;
   },
   noiseBurst(dur, type, f0, f1, gain, q = 1, delay = 0, dst = null) {
-    const c = this.ctx; if (!c) return; const t = c.currentTime + delay;
+    const c = this.ctx; if (!c || !(isFinite(dur) && isFinite(f0) && isFinite(f1) && isFinite(gain) && isFinite(delay))) return; const t = c.currentTime + delay;
     const s = c.createBufferSource(); s.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -2253,7 +2253,7 @@ const Sfx = {
     s.connect(f); f.connect(g); g.connect(dst || this.master); s.start(t); s.stop(t + dur + 0.05);
   },
   tone(type, f0, f1, dur, gain, delay = 0, dst = null) {
-    const c = this.ctx; if (!c) return; const t = c.currentTime + delay;
+    const c = this.ctx; if (!c || !(isFinite(dur) && isFinite(f0) && isFinite(f1) && isFinite(gain) && isFinite(delay))) return; const t = c.currentTime + delay;
     const o = c.createOscillator(); o.type = type;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
@@ -31850,7 +31850,14 @@ let namedT = 0;
 let hpInvT = 0;
 function hpInvariant(dt) {
   if ((hpInvT -= dt) > 0) return; hpInvT = 0.5;
+  if (!isFinite(player.pos.x) || !isFinite(player.pos.z)) { if (TEST) (window.__nanPos = window.__nanPos || []).push([Math.round(time), 'player']); }
   for (const e of enemies.slice()) {
+    const sp = e.s && e.s.position;
+    if (sp && !(isFinite(sp.x) && isFinite(sp.y) && isFinite(sp.z))) {
+      if (TEST) (window.__nanPos = window.__nanPos || []).push([Math.round(time), e.hgK || e.ks2Named || e.kind || '?', e.state, e.hg ? 1 : 0, e.mur ? 1 : 0, e.hgO ? [e.hgO.x, e.hgO.z] : null]);
+      const o = e.hgO; sp.set(o && isFinite(o.x) ? o.x : 0, isFinite(e.baseY) ? e.baseY : 0, o && isFinite(o.z) ? o.z : 0);
+      if (e.state !== 'down') e.moving = false;
+    }
     if (e.state === 'down' || typeof e.hp !== 'number' || !(e.hpMax > 0)) continue;
     if (e.hp > 0) { if (e.hp > e.hpMax * 1.001) e.hp = e.hpMax; continue; }
     if (TEST) (window.__hpFix = window.__hpFix || []).push([Math.round(time), e.hgK || e.ks2Named || e.kind || '?', e.hg ? 1 : 0, e.hp, e.state]);

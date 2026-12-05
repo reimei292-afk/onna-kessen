@@ -8608,7 +8608,9 @@ function hgLod(dt) { if ((HG.lodT -= dt) > 0) return; HG.lodT = 0.25; const pp =
 //      着いたら手当てを受けて少しずつ治り、九割まで戻ったら隊へ戻る。拠点を取られたり敵が迫ったら、また退く。殿は対象外 ----
 const GR_ST = { heigen: 1, kyoten: 1, kokonoe: 1 };
 function grValid(U) { if (!U.grRet) return false; if (U.grGen && isUp(U.grGen) && U.grGen.grRet === U.grRet) return true; U.grRet = null; U.grGen = null; return false; }   // 大将が倒れたり治って戻ったら、隊はふだんの動きに戻る
-function grIsGen(e) { if (!e || typeof builtStage === 'undefined' || !GR_ST[builtStage] || !HG.on) return false; if (e === HG.cmd || (KT.on && e === KT.gen)) return true; return e.hgK === 'ojou'; }
+function grRole(e) { if (!e || typeof builtStage === 'undefined' || !GR_ST[builtStage] || !HG.on || e === player) return null; if (e === HG.cmd || (KT.on && e === KT.gen) || e.hgK === 'ojou') return 'gen';
+  const U = e.hgU; if (!U || U.st === 'gone' || U.role === 'gar') return null; if (U.lead === e) return 'lead'; if (e.hgVice || U.vice === e || (U.names && U.names.includes(e))) return 'vice'; return null; }   // 大将・隊長・副官（拠点の守備は持ち場を離れない）
+function grIsGen(e) { return !!grRole(e); }
 function grFoes(x, z, team, r) { const out = [], M = HG.grid, t = team === 'blue' ? 1 : 0, cx = Math.floor(x / 8), cz = Math.floor(z / 8), n = Math.ceil(r / 8); if (!M) return out;
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + t); if (L) for (const o of L) if (o.alive && o.team !== team && Math.abs(o.x - x) < r && Math.abs(o.z - z) < r) out.push(o); } return out; }
 function grRearSign(team) { return team === 'blue' ? -1 : 1; }   // どのステージも日本は南（−z）、中国は北（＋z）
@@ -8625,14 +8627,21 @@ function grSteer(e, tx, tz, dt) { const p = e.s.position; let dx = tx - p.x, dz 
   const al = Math.hypot(ax, az); if (al > 0) { const k = Math.min(1.5, al * 0.3); ax = ax / al * k; az = az / al * k; }
   let vx = dx + ax, vz = dz + az; if (vx * dx + vz * dz < 0.15) { vx += dx * 0.6; vz += dz * 0.6; }   // 押し返されて止まらない：少しは目的へ進む
   const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl; if (!isFinite(vx) || !isFinite(vz)) { e.moving = false; return false; }
-  hgGo(e, p.x + vx * 6, p.z + vz * 6, e.hgRide ? 8.5 : 4.2, dt); return false; }   // 馬なら騎馬の速さ
+  hgGo(e, p.x + vx * 6, p.z + vz * 6, e.hgRide ? 8.5 : 5.2, dt); return false; }   // 馬なら騎馬の速さ、歩きなら走る速さ
 function grTick(e, dt) {
   if (!grIsGen(e) || !isUp(e)) { if (e && e.grRet) e.grRet = null; return false; }
   let R = e.grRet;
   if (!R) { if (!(e.hp <= e.hpMax * 0.5) || (KT.on && KT.ph !== 'battle') || HG.done) return false;
     R = e.grRet = Object.assign(grPick(e), { ph: 'go', t0: HG.t, reT: 3 }); (HG.grLog = HG.grLog || []).push([Math.round(HG.t), e.ks2Title || '', e.team, R.kind, R.B ? R.B.label : null, +e.hp.toFixed(1)]);
-    const U = e.hgU; if (U && U.st !== 'gone') { U.grRet = R; U.grGen = e; if (U.grTx0 == null) { U.grTx0 = U.tx; U.grTz0 = U.tz; } }   // 隊も大将について退く
-    if (e.team === 'blue') hgSay('ojou', R.kind === 'hub' ? GR_LN.ojouHub : GR_LN.ojouRear, 1.95); else hgZh(e, R.kind === 'hub' ? GR_LN.cnHub : GR_LN.cnRear, 1.95); }
+    const U = e.hgU, role = grRole(e); R.role = role;
+    // 隊がついて行くのは、大将・隊長が退くときだけ。元気な副官（名のある者）が残っていれば、その者が隊を率いて持ち場に残る。
+    // 片方の軍の野戦の隊がいっぺんに抜けないよう、一度に退く隊は野戦の隊の三分の一まで（それを超えたら隊長だけ下がる）
+    if (U && U.st !== 'gone' && role !== 'vice') { const dep = [U.vice].concat(U.names || []).find(x => x && x !== e && isUp(x) && x.hp > x.hpMax * 0.5 && !x.grRet);
+      const L = U.team === 'blue' ? HG.UB : HG.UO, field = L.filter(V => V.st !== 'gone' && V.role !== 'gar' && V.role !== 'hq').length, away = L.filter(V => grValid(V)).length;
+      if (dep) { R.dep = dep; HG.grLog.push([Math.round(HG.t), U.name, 'deputy leads', dep.ks2Title || '']); }
+      else if (role === 'gen' || U.role === 'hq' || away < Math.max(1, Math.floor(field / 3))) { U.grRet = R; U.grGen = e; if (U.grTx0 == null) { U.grTx0 = U.tx; U.grTz0 = U.tz; } }
+      else HG.grLog.push([Math.round(HG.t), U.name, 'cap: unit stays']); }
+    grSay(e, R); }
   grUnit(e, R, dt);
   if (R.ph === 'go') {
     if ((R.reT -= dt) <= 0) { R.reT = 3; if (R.B && R.B.team !== e.team) Object.assign(R, grPick(e)); }   // 向かっていた拠点が取られた
@@ -8645,7 +8654,12 @@ function grTick(e, dt) {
   return true;
 }
 // 退く大将の隊：同じ場所へ向かい、着いたら大将のまわりで守りを固める。拠点（なければ本陣の後ろ）で、敵が近くにいなければ群れの兵も手当てを受ける（九重谷の休む決まりと同じ速さ）
-const GR_LN = { ojouHub: '一度、下がりますわ。救護所で整えましょう。', ojouRear: '西園寺隊、いったん下がりますわ。隊列を崩さずに、本隊のほうへ', cnHub: ['后撤，回营整顿！', '退け、陣で立て直せ！'], cnRear: ['撤到后面，重新整队！', '後ろへ下がって、組み直す！'] };
+function grSay(e, R) { if ((HG.grSayT || 0) > HG.t) return; HG.grSayT = HG.t + 8;   // 声は近くの者だけ、続けて重ならないように
+  if (e.hgK === 'ojou') { hgSay('ojou', R.kind === 'hub' ? GR_LN.ojouHub : GR_LN.ojouRear, 1.95); return; }
+  if (e.team === 'orange') { hgZh(e, R.kind === 'hub' ? GR_LN.cnHub : (R.role === 'vice' ? GR_LN.cnVice : GR_LN.cnRear), 1.85); return; }
+  // 日本の隊長・副官：一人ずつの言い方を作っていないので、群れの声（字幕なし）で隊へ知らせる
+  const U = e.hgU; if (U && typeof ktMobCall === 'function' && typeof KK_MOB !== 'undefined' && KK_MOB.rest) ktMobCall(U, KK_MOB.rest); }
+const GR_LN = { ojouHub: '一度、下がりますわ。救護所で整えましょう。', ojouRear: '西園寺隊、いったん下がりますわ。隊列を崩さずに、本隊のほうへ', cnHub: ['后撤，回营整顿！', '退け、陣で立て直せ！'], cnRear: ['撤到后面，重新整队！', '後ろへ下がって、組み直す！'], cnVice: ['后退！别乱了阵脚！', '下がれ！ 足並みを乱すな！'] };
 function grUnit(e, R, dt) { const U = e.hgU; if (!U || U.st === 'gone' || U.grRet !== R) return;
   U.ord = null; U.aid = null; U.sup = null; U.path = null;   // 進み方は ktUnits／hgUnits の「大将について行く」で
   if (R.ph === 'go') return;

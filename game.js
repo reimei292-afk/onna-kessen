@@ -7692,7 +7692,9 @@ function kkMurTick() {
   const e = KT.mur; if (e) { e.team = 'blue'; e.ks2Cn = false; if (e.fg && e.fg.material) e.fg.material.color.setHex(0x5ab0ff); e.kkTag = e.ks2Title = e.ukTag = '潜入隊 隊長 村瀬女爵'; if (e.kkNm) e.kkNm.team = 'blue'; if (isUp(e)) HG.by.midori = e; }
   // 旗を揚げ直す：関所はこちらのもの。中国の守りは退く
   const g = B.gar; if (g && g.team === 'orange' && g.st !== 'gone') { g.role = 'det'; g.kind = 'inf'; g.base = null; g.chief = null; const H = kkNearOwn('orange', B); if (H) ktOrder(g, 'go', H.x, H.z, { B: H }); }
-  ktSetFlag(B, 'blue'); B.gar = null; if (M && live.length) { M.role = 'gar'; M.kind = 'gar'; M.base = B; B.gar = M; M.chief = null; kkChief(M); hgSlotAll(M); }
+  ktSetFlag(B, 'blue'); B.gar = null; if (M && live.length) { M.role = 'gar'; M.kind = 'gar'; M.base = B; B.gar = M; M.chief = null; kkChief(M); hgSlotAll(M); M.mor = 100; M.calm = true; M.confT = 0; M.handing = 0; M.dis = 0; M.st = 'hold'; for (const o of M.mem) o.flee = 0; }
+  // 埋伏の毒が効く：関所の近くにいた中国の隊は、味方の中から旗が揚がって混乱し、隣の拠点まで退く（そのまま囲んで潰さない）
+  { const H = kkNearOwn('orange', B); for (const U of HG.UO) { if (U === M || U.st === 'gone' || U.kind === 'hq' || U.role === 'hq' || Math.hypot(U.x - B.x, U.z - B.z) > 120) continue; U.confT = Math.max(U.confT || 0, 9); U.mor = Math.max(0, (U.mor || 60) - 25); U.dis = Math.max(U.dis || 0, 8); if (H) { if (U.role === 'gar' && U.base && U.base !== B) continue; ktOrder(U, 'go', H.x + rand(-12, 12), H.z + rand(-8, 8), { B: H }); U.kkShockT = HG.t + 40; } } }
   showBanner('峠の関所に、日本の旗', '寝返ったはずの村瀬隊が、旗を揚げ直した'); bannerTimer = 3.6;
   const k = KT.murK || 0; KT.kkLog.push([Math.round(HG.t), 'reveal', live.length, k]);
   const say = (dt, f) => ktLater(dt, f), mur = (t) => { if (KT.mur && isUp(KT.mur)) ks2Say(KT.mur, t, 2.1, 'midori'); };
@@ -36986,7 +36988,7 @@ function damageEnemy(e, dmg, from, crit, hit, by = null) {
   e.hurtAt = time;   // 撃たれた娘はしばらく状況台詞を言わない
   e.wasTalking = partner || Talk.speaking(e);
   if (e.wasTalking) { if (partner) closeSecMenu(false); Talk.hush(e); }
-  if (!crit && !byPlayer && dmg < 99 && (hit || by)) { const vk = (hit && (hit.arrow || hit.shot)) ? 'arrow' : ((hit && hit.thrust) || (by && by.s && (by.melee || by.yari || by.nagi || by.bayo))) ? 'melee' : null; if (vk && vitalRoll(vk, by)) { dmg = Math.max(dmg, e.hp + 1); vitalPop(e.s.position.x, e.s.position.z); } }   // 急所：矢・刃のごくまれな一撃
+  if (!crit && !byPlayer && dmg < 99 && (hit || by)) { const vk = (hit && (hit.arrow || hit.shot)) ? 'arrow' : ((hit && hit.thrust) || (by && by.s && (by.melee || by.yari || by.nagi || by.bayo))) ? 'melee' : null; if (vk && !(e.kkMurLead && HG.t < (KT.murT || 0) + 60) && vitalRoll(vk, by)) { dmg = Math.max(dmg, e.hp + 1); vitalPop(e.s.position.x, e.s.position.z); } }   // 急所：矢・刃のごくまれな一撃
   e.hp -= dmg; if ((KS2.on || SGK.on || KOS.on) && e.ks2Named && !e.wndSaid && e.hp > 0 && e.hp <= e.hpMax * 0.4 && KS2_WND[e.ks2Named]) { e.wndSaid = true; const w = e; setTimeout(() => { if (state === 'play' && w.state !== 'down' && !(w.ffSaid && time - w.ffSaid < 3)) ks2Say(w, KS2_WND[w.ks2Named], 1.9, KS2_VK[w.ks2Named]); }, 900); }   // 深手の一言
   if (e.campProt && CAMP.on && e.hp > 0 && e.hp <= e.hpMax * 0.4) campProtFall(e);   // 大将：弱れば声をかけて殿の後ろへ下がる（討たれることもある）
   e.flash = TRENCH.on ? 0 : 0.12; if (TRENCH.on) npcGlow(e,0,0,0); else npcGlow(e,0.9,0.9,0.9); // 塹壕戦では被弾時の白い発光を完全に消す

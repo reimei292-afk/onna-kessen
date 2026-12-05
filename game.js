@@ -6318,14 +6318,15 @@ function ktH(x, z) {
   return 2.2 * Math.sin(x * 0.014) * Math.cos(z * 0.011) + 1.5 * Math.sin((x + 40) * 0.022 + z * 0.017) + 0.85 * Math.cos(z * 0.026 - x * 0.015);
 }
 function ktY(x, z) { return (typeof ktH === 'function' ? ktH(x, z) : 0); }
+// 拠点の名前：持ち主によらない場所の名前。方角は地図の中心から（北＝＋z、西＝＋x。開場で北を向くと西が左）、地形は実際の地面（ktH の高さ・坂・道の分かれ）から
 const KT_CAMPS = [
-  [0, -150, 'blue', 'both', 1, 'jhq', '日本 本陣'], [-90, -118, 'blue', 'supply', 0, 'js1', '日本 補給 西'], [90, -118, 'blue', 'medical', 0, 'jm1', '日本 救護 東'],
-  [-130, -70, 'blue', 'supply', 0, 'js2', '日本 補給 南西'], [-40, -62, 'blue', 'medical', 0, 'jm2', '日本 救護 中央'], [40, -62, 'blue', 'supply', 0, 'js3', '日本 補給 中央'],
-  [130, -70, 'blue', 'medical', 0, 'jm3', '日本 救護 南東'], [-70, -22, 'blue', 'supply', 0, 'js4', '日本 前線 西'], [70, -22, 'blue', 'medical', 0, 'jm4', '日本 前線 東'],
-  [0, 155, 'orange', 'both', 1, 'chq', '中国 本陣'], [-90, 42, 'orange', 'supply', 0, 'cs1', '中国 前線 西'], [0, 52, 'orange', 'medical', 0, 'cm1', '中国 前線 中'],
-  [90, 42, 'orange', 'supply', 0, 'cs2', '中国 前線 東'], [-130, 92, 'orange', 'medical', 0, 'cm2', '中国 中段 西'], [-45, 102, 'orange', 'supply', 0, 'cs3', '中国 中段 中西'],
-  [45, 102, 'orange', 'medical', 0, 'cm3', '中国 中段 中東'], [130, 92, 'orange', 'supply', 0, 'cs4', '中国 中段 東'], [-80, 138, 'orange', 'medical', 0, 'cm4', '中国 後段 西'],
-  [80, 138, 'orange', 'supply', 0, 'cs5', '中国 後段 東']
+  [0, -150, 'blue', 'both', 1, 'jhq', '日本 本陣'], [-90, -118, 'blue', 'supply', 0, 'js1', '南東 分かれ道の拠点'], [90, -118, 'blue', 'medical', 0, 'jm1', '南西 分かれ道の拠点'],
+  [-130, -70, 'blue', 'supply', 0, 'js2', '南東 坂の拠点'], [-40, -62, 'blue', 'medical', 0, 'jm2', '南東 窪地の拠点'], [40, -62, 'blue', 'supply', 0, 'js3', '南西 坂の拠点'],
+  [130, -70, 'blue', 'medical', 0, 'jm3', '南西 丘の拠点'], [-70, -22, 'blue', 'supply', 0, 'js4', '東 窪地の拠点'], [70, -22, 'blue', 'medical', 0, 'jm4', '西 丘の拠点'],
+  [0, 155, 'orange', 'both', 1, 'chq', '中国 本陣'], [-90, 42, 'orange', 'supply', 0, 'cs1', '北東 窪地の拠点'], [0, 52, 'orange', 'medical', 0, 'cm1', '中央 丘の拠点'],
+  [90, 42, 'orange', 'supply', 0, 'cs2', '北西 丘の拠点'], [-130, 92, 'orange', 'medical', 0, 'cm2', '北東 坂の拠点'], [-45, 102, 'orange', 'supply', 0, 'cs3', '北東 辻の拠点'],
+  [45, 102, 'orange', 'medical', 0, 'cm3', '北西 辻の拠点'], [130, 92, 'orange', 'supply', 0, 'cs4', '北西 草原の拠点'], [-80, 138, 'orange', 'medical', 0, 'cm4', '北東 丘の拠点'],
+  [80, 138, 'orange', 'supply', 0, 'cs5', '北西 窪地の拠点']
 ];
 function ktPaths() {
   if (KT._paths) return KT._paths;
@@ -7022,7 +7023,7 @@ function ktResGar(team, B) {
   (KT.garLog = KT.garLog || []).push([Math.round(HG.t), B.id || B.label, team, 'res', D.mem.length]); KT.dets = (KT.dets || 0) + 1; return true;
 }
 // 拠点兵長：守備の中から一人（弓の者を優先）。倒れたら次の者が継ぐ
-function ktHubName(B) { return String(B.label || '拠点').replace(/^(中国|日本)\s*/, ''); }   // 拠点を取った側の守備の名前に、元の持ち主の国名を残さない
+function ktHubName(B) { return String(B.label || '拠点').replace(/^(中国|日本)\s*/, ''); }   // 守備の名前は拠点の場所の名前から（本陣だけ国名がつく）
 function ktChief(G) { if (!G || G.st === 'gone') return null; if (G.chief && G.chief.alive && G.chief.U === G) return G.chief; const A = G.mem.filter(o => o.alive && !o.named && !o.ktW); if (!A.length) return null; const o = A.find(q => q.arch) || A.find(q => q.w !== 'shield') || A[0]; o.kkCh = true; G.chief = o; return o; }
 function ktGarTag(t) { const o = t && t.hgO, U = o && o.U; if (!U || U.role !== 'gar' || !U.base || U.st === 'gone') return ''; return o.kkCh && U.chief === o ? '拠点兵長' : '拠点兵'; }
 function ktGarTick() {

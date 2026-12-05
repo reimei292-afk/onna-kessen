@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>
+/* 公開版が古いまま残らないように、v.txt が違えば取り直す（GitHub Pages は HTML を約10分キャッシュする） */
+(function () {
+  var V = "20261112b";
+  if (!/^https?:/.test(location.protocol)) return;
+  var qv = (location.search.match(/[?&]gv=([^&]+)/) || [])[1];
+  fetch("v.txt", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+    t = (t || "").trim();
+    if (!t || t === V || qv === t) return;
+    var u = new URL(location.href);
+    u.searchParams.set("gv", t);
+    location.replace(u.href);
+  }).catch(function () {});
+})();
+</script>
+<script>
+/* 動画のコマ（jp17・jp18）を既定で使う。アドレスに ?msprite=1 を付ける。切るときは ?msprite=0 */
+(function () {
+  if (!/^https?:/.test(location.protocol)) return;
+  if (/[?&]msprite=/.test(location.search)) return;
+  var u = new URL(location.href);
+  u.searchParams.set("msprite", "1");
+  location.replace(u.href);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:,">
+<title>孤影の弓 ― 模擬戦 ―</title>
+<style>
+  :root{--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right);--sab:env(safe-area-inset-bottom)}
+  html,body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+  .screen{touch-action:pan-y;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  button{touch-action:manipulation}
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif;color:#fff;user-select:none}
+  canvas{display:block;position:absolute;left:0;top:0}
+  #game{z-index:0}
+  #wcanvas,#paint{pointer-events:none}
+  #target{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);text-align:center;opacity:0;
+    background:rgba(0,0,0,.45);padding:5px 14px 7px;border-radius:3px;border:1px solid rgba(255,160,60,.6);min-width:150px;text-shadow:0 1px 2px #000}
+  #target b{display:block;font-size:17px;letter-spacing:.08em}
+  #target span{display:block;font-size:13px;opacity:.9}
+  #target i{display:block;height:4px;margin-top:4px;background:#ffb040}
+  #target u{display:block;text-decoration:none;font-size:12px;letter-spacing:.15em}
+  #target img{display:block;width:56px;height:56px;margin:0 auto 4px;border-radius:50%;border:2px solid rgba(232,217,168,.8);object-fit:cover;background:#ccc}
+  #talk{position:absolute;left:50%;top:calc(50% + 110px);transform:translateX(-50%);padding:6px 16px;background:rgba(0,0,0,.55);border:1px solid rgba(232,217,168,.6);border-radius:4px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  #cook{position:fixed;left:50%;top:122px;transform:translateX(-50%);z-index:45;display:none;color:#f4ecd6;font-size:13px;letter-spacing:.1em;text-align:center;text-shadow:0 0 4px #000;pointer-events:none}
+  #cook .bar{width:220px;height:6px;margin:4px auto 0;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}
+  #onigiriRem{display:none;margin-top:6px;pointer-events:auto;font:inherit;font-size:13px;padding:6px 10px;color:#1a1410;background:#e8d9a8;border:0;border-radius:4px;cursor:pointer}
+  #cookbar{height:100%;width:0;background:#e8d9a8}
+  #hqtag{position:absolute;left:50%;top:90px;transform:translateX(-50%);color:#bff5c8;font-size:14px;letter-spacing:.15em;display:none;text-shadow:0 0 4px #000}
+  #secmenu{display:none;position:fixed;inset:0;z-index:40;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}
+  #secmenu .panel{background:rgba(20,16,12,.92);border:1px solid rgba(232,217,168,.6);border-radius:6px;padding:16px 20px;max-width:560px;width:calc(100% - 40px);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;color:#f4ecd6;text-align:center}
+  #secmenu h3{margin:0 0 4px;font-size:20px;letter-spacing:.15em} #secmenu .sub{font-size:12px;opacity:.75;margin-bottom:10px}
+  #secmenu .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #secmenu button{font:inherit;font-size:16px;padding:10px 6px;color:#1a1410;background:#e8d9a8;border:0;border-radius:4px;cursor:pointer}
+  #secmenu button small{display:block;font-size:11px;opacity:.75}
+  #secmenu #secClose{margin-top:10px;width:100%}
+  #secmenu .caOnly{display:none} html.plane #secmenu .caOnly{display:block}
+  #secmenu .snowOnly{display:none} html.snow #secmenu .snowOnly{display:block}
+  #secmenu .trenchOnly{display:none} html.trench #secmenu .trenchOnly{display:block}
+  #secmenu button.back{min-height:52px;font-size:18px;background:rgba(232,217,168,.3);color:#f4ecd6;border:1px solid rgba(232,217,168,.6)}
+  #secsay{min-height:2.6em;margin:10px 0 0;font-size:14px;color:#ffe9b8;line-height:1.5}
+  #ladhint{position:absolute;left:50%;top:24%;transform:translateX(-50%);padding:7px 16px;border-radius:8px;background:rgba(20,30,20,.62);border:1px solid rgba(255,230,160,.7);color:#ffe9b8;font-size:18px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  #ladhint.on{opacity:1}
+  #target small.sq{display:block;font-size:12px;color:#e8d9a8;letter-spacing:.1em}
+  #sqrep{display:none;position:absolute;right:12px;top:188px;padding:8px 12px;border-radius:8px;background:rgba(14,18,26,.72);border:1px solid rgba(232,217,168,.6);color:#f2ead2;font-size:13px;pointer-events:auto;max-height:60vh;overflow:auto}
+  #sqrep .cols{display:flex;gap:14px}
+  #sqrep .h{font-size:14px;color:#ffe9b8;margin-bottom:4px;letter-spacing:.1em}
+  #sqrep table,#roster table{border-collapse:collapse;margin:2px 0 6px}
+  #sqrep td,#roster td{padding:1px 8px 1px 0;white-space:nowrap}
+  #roster{display:none;gap:22px;flex-wrap:wrap;justify-content:center;margin:6px 0 14px;padding:8px 14px;border-radius:8px;background:rgba(14,18,26,.55);color:#f2ead2;font-size:13px;text-align:left}
+  html.touch #ladhint{top:auto;bottom:calc(150px + var(--sab));font-size:14px;padding:5px 12px;max-width:60vw}
+  html.touch #sqrep{top:118px;left:10px;right:auto;font-size:11px;max-height:52vh}
+  #bLad{display:none;left:calc(50% + 70px);bottom:calc(24px + var(--sab));width:84px;height:84px;font-size:18px;background:rgba(120,80,20,.55)} html.touch.canlad #bLad{display:flex}
+  #bFix{display:none;position:fixed;z-index:32;left:calc(50% - 168px);bottom:calc(24px + var(--sab));width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(30,90,40,.72);color:#fff;align-items:center;justify-content:center;flex-direction:column;font-size:18px;pointer-events:auto;cursor:pointer;font-family:inherit}
+  html.canfix #bFix{display:flex}
+  #bFix small{font-size:10px;opacity:.85}
+  #bCvEnd{display:none;position:fixed;z-index:34;pointer-events:auto;touch-action:manipulation;top:90px;left:50%;transform:translateX(-50%);padding:8px 18px;font:600 16px sans-serif;letter-spacing:.18em;color:#1a1410;background:#e8d9a8;border:0;border-radius:6px;cursor:pointer}
+  #holdEndBar{display:none;position:fixed;z-index:41;left:50%;top:40px;transform:translateX(-50%);max-width:78%;padding:4px 8px 4px 10px;background:rgba(12,10,8,.78);color:#f3e2b0;border-radius:6px;pointer-events:auto;align-items:center;gap:8px;font-size:12px;line-height:1.35}
+  #holdEndTxt{flex:1;min-width:0}
+  #holdEndTxt b{color:#ffe38a;margin-right:.35em}
+  #bHoldEnd{display:none;padding:3px 10px;font:600 13px sans-serif;letter-spacing:.12em;color:#1a1410;background:#e8d9a8;border:0;border-radius:5px;cursor:pointer;touch-action:manipulation;flex:0 0 auto}
+  #frfTide{display:none;position:fixed;z-index:36;left:8px;top:42px;width:148px;pointer-events:none}
+  #frfTide .lab{color:#cfe8ff;font-size:11px;letter-spacing:.16em}
+  #frfTideBar{height:8px;background:rgba(20,30,40,.72);border-radius:4px;overflow:hidden;margin-top:2px;border:1px solid #6a8aaa}
+  #frfTideFill{display:block;height:100%;width:0%;background:linear-gradient(90deg,#2a5a88,#9ad0f0);transition:width .4s linear}
+  #frfTideTxt{color:#d7e8f6;font-size:11px;margin-top:2px}
+  #frfArea{display:none;position:fixed;right:6px;top:118px;flex-direction:column;gap:3px;z-index:36;pointer-events:auto}
+  #frfArea button{padding:2px 7px;font:11px sans-serif;background:rgba(20,18,14,.75);color:#eed9a8;border:1px solid #8a7a50;border-radius:4px;cursor:pointer;letter-spacing:.05em;touch-action:manipulation}
+  #frfArea button.on{background:#c4a45a;color:#1a140c}
+  #bFrfVolley{display:none;position:fixed;z-index:36;right:6px;top:86px;padding:3px 10px;font:600 13px sans-serif;letter-spacing:.14em;background:#e8d9a8;color:#1a140c;border:0;border-radius:5px;cursor:pointer;touch-action:manipulation}
+
+  html.uk7 #weapons,html.uk7 #arrows,html.uk7 #bAtk,html.uk7 #bWpn{display:none!important}
+  #bTalk{display:none;left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);width:84px;height:84px;font-size:18px;background:rgba(40,110,60,.5)} html.touch.cantalk #bTalk{display:flex}
+  #stagesel{margin:12px auto 0;width:min(940px,calc(100vw - 24px - var(--sal) - var(--sar)));max-width:100%;display:flex;flex-direction:column;gap:6px;box-sizing:border-box}
+  #stagesel .stabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  #stagesel .stabs button{font-size:12px;letter-spacing:.15em;padding:3px 12px;border-radius:12px;background:rgba(0,0,0,.25);border-color:rgba(232,217,168,.35)}
+  #stagesel .srow{display:flex;align-items:center;gap:6px;min-width:0;border-radius:4px;transition:background .4s}
+  #stagesel .srow.flash{background:rgba(232,217,168,.14)}
+  #stagesel .slab{flex:0 0 auto;width:8.4em;font-size:11px;letter-spacing:.04em;white-space:nowrap;text-align:right;color:rgba(232,217,168,.75)}
+  #stagesel .strack{flex:1 1 auto;min-width:0;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:2px;touch-action:pan-x pan-y}
+  #stagesel .strack::-webkit-scrollbar{display:none}
+  #stagesel .srow[data-cat="us"] .strack{flex-wrap:wrap;overflow:visible;scroll-snap-type:none}
+  #stagesel .srow[data-cat="us"] .strack button[data-st="usDrop"]{box-shadow:0 0 0 1px rgba(255,210,140,.9)}
+  #stagesel .strack.drag{cursor:grabbing;scroll-snap-type:none}
+  #stagesel .strack button{flex:0 0 auto;scroll-snap-align:start;font-size:14px;letter-spacing:.1em;padding:5px 13px;white-space:nowrap}
+  #stagesel button.sarr{flex:0 0 auto;width:26px;height:30px;padding:0;font-size:11px;letter-spacing:0;line-height:28px;text-align:center;background:rgba(0,0,0,.3);border-color:rgba(232,217,168,.3)}
+  #stagesel button.sarr:disabled{opacity:.2;cursor:default}
+  @media (hover:none),(pointer:coarse){#stagesel button.sarr{display:none}}
+  #stagedesc{line-height:1.55;max-height:6.2em;overflow-y:auto}
+  @media (max-height:520px){#stagesel .stabs{display:none}#stagesel{gap:4px;margin-top:8px}#stagedesc{font-size:12px;max-height:4.65em}#lifesel{margin-top:6px}#lifesel button{padding:4px 16px;font-size:15px}}
+  @media (max-height:420px){#title > p:not(#stagedesc){display:none}}
+  @media (min-width:900px){.help-desk{columns:2;column-gap:28px;text-align:left;max-width:1100px}.help-desk p{break-inside:avoid;margin:2px 0;font-size:13px}.help{margin-top:12px;padding:8px 20px}}
+  @media (max-width:560px){#stagesel .srow{flex-wrap:wrap;gap:2px}#stagesel .slab{width:100%;text-align:left}}
+  #stagesel button{font:inherit;font-size:18px;letter-spacing:.2em;padding:8px 22px;color:#e8d9a8;background:rgba(0,0,0,.35);border:1px solid rgba(232,217,168,.5);cursor:pointer;border-radius:3px}
+  #stagesel button.on{background:rgba(232,217,168,.9);color:#1a1410;border-color:#e8d9a8}
+  #modesel{margin-top:8px;display:flex;gap:10px;justify-content:center}
+  #modesel button{font:inherit;font-size:16px;letter-spacing:.3em;padding:5px 18px;color:#e8d9a8;background:rgba(0,0,0,.35);border:1px solid rgba(232,217,168,.5);cursor:pointer;border-radius:3px}
+  #modesel button.on{background:rgba(232,217,168,.9);color:#1a1410;border-color:#e8d9a8}
+  #stagedesc{font-size:13px;opacity:.85;min-height:1.4em;max-width:640px;margin:8px auto 0}
+  /* 縦に収まらないとき、説明文が縮んで文字が「開始」ボタンの上にはみ出し、押せなくなっていた（スマホ横向き＋長い説明の西部編）。縮ませず、画面ごとスクロールさせる */
+  .screen > *{flex-shrink:0} .screen{justify-content:safe center}
+  #target em{display:block;font-style:normal;color:#ffe38a;font-size:14px;margin-top:2px;letter-spacing:.2em}
+  .serif{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","MS PMincho",serif}
+  #hud{position:absolute;inset:0;pointer-events:none;display:none}
+  #hpbox{position:absolute;left:24px;top:20px;width:300px}
+  #hpbox .lbl{font-size:15px;letter-spacing:.2em;text-shadow:0 1px 3px #000}
+  #hpbar{height:16px;border:2px solid #e8d9a8;background:rgba(0,0,0,.55);margin-top:4px;border-radius:2px}
+  #hpfill{height:100%;width:100%;background:linear-gradient(#f3d36b,#c8962a);transition:width .15s}
+  #stats{position:absolute;left:24px;top:70px;font-size:18px;text-shadow:0 1px 3px #000;line-height:1.6}
+  #stats b{font-size:24px;color:#ffe38a}
+  #wavebox{position:absolute;top:16px;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 2px 4px #000}
+  #wavebox .w{font-size:28px;letter-spacing:.15em}
+  #wavebox .r{font-size:15px;opacity:.9}
+  #weapons{position:absolute;left:24px;bottom:22px;font-size:17px;text-shadow:0 1px 3px #000}
+  #weapons div{padding:4px 12px;margin-top:6px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);border-radius:3px;opacity:.55}
+  #weapons div.on{opacity:1;border-color:#ffe38a;background:rgba(80,50,0,.5)}
+  #bGod{position:absolute;left:24px;bottom:128px;pointer-events:auto;display:none;z-index:30;
+    font:inherit;font-size:18px;letter-spacing:.25em;padding:8px 18px;color:#e8d9a8;
+    background:rgba(0,0,0,.55);border:1px solid rgba(232,217,168,.75);border-radius:4px;cursor:pointer}
+  #bGod.on{background:rgba(232,217,168,.92);color:#1a1410}
+  #sgkArea{display:none;position:fixed;right:20px;top:178px;gap:4px;z-index:999998;pointer-events:auto!important}
+  #sgkArea button{pointer-events:auto;min-width:34px;height:30px;padding:0 6px;border:1px solid #d5b47b;border-radius:4px;background:rgba(40,28,18,.78);color:#fff0c5;font:600 14px serif}
+  #sgkArea button.on{background:#b8862e;color:#1b120a}
+  html.touch #sgkArea{right:calc(10px + var(--sar));top:114px;gap:3px}
+  html.touch #sgkArea button{min-width:30px;height:28px;font-size:13px;padding:0 4px}
+  #sgkMap{display:none;position:fixed;left:auto;right:20px;top:214px;width:132px;height:210px;z-index:999997;border:1px solid rgba(213,180,123,.6);border-radius:4px;pointer-events:none}
+  html.touch #sgkMap{right:auto;left:10px;top:108px;width:64px;height:102px}
+  #ks2Area{display:none;position:fixed;right:20px;top:178px;gap:4px;z-index:999998;pointer-events:auto!important}
+  #ks2Area button{pointer-events:auto;min-width:34px;height:30px;padding:0 6px;border:1px solid #d5b47b;border-radius:4px;background:rgba(40,28,18,.78);color:#fff0c5;font:600 14px serif}
+  #ks2Area button.on{background:#b8862e;color:#1b120a}
+  html.touch #ks2Area{right:calc(10px + var(--sar));top:114px;gap:3px}
+  html.touch #ks2Area button{min-width:30px;height:28px;font-size:13px;padding:0 4px}
+  #ks2Tac{display:none;position:fixed;right:20px;top:214px;gap:4px;z-index:999998;pointer-events:auto!important}
+  #ks2Tac button{pointer-events:auto;height:28px;padding:0 6px;border:1px solid #8fb0d8;border-radius:4px;background:rgba(18,30,48,.8);color:#dfeaff;font:600 13px serif}
+  #ks2Tac button:disabled{opacity:.45}
+  #ks2Info{display:none;position:fixed;right:20px;top:248px;max-width:260px;text-align:right;z-index:999997;pointer-events:none;color:#fff3d6;font:600 12px/1.45 serif;text-shadow:0 1px 2px #000,0 0 4px #000}
+  #ks2Info b{color:#ffd88a}
+  #ks2Info .gb{display:inline-block;width:70px;height:8px;border:1px solid #d5b47b;background:rgba(0,0,0,.5);vertical-align:middle}
+  #ks2Info .gb i{display:block;height:100%;background:#e0a040}
+  html.touch #ks2Tac{right:calc(10px + var(--sar));top:146px;gap:3px}
+  html.touch #ks2Tac button{height:26px;font-size:12px;padding:0 4px}
+  html.touch #ks2Info{right:auto;left:50%;transform:translateX(-50%);top:88px;font-size:11px;max-width:330px;text-align:center}
+  #bKs2Go{display:none;position:fixed;left:50%;top:76px;transform:translateX(-50%);pointer-events:auto!important;z-index:999999;padding:10px 22px;border:2px solid #d5b47b;border-radius:5px;background:rgba(77,42,22,.94);color:#fff0c5;font:inherit;font-size:20px;letter-spacing:.15em;text-shadow:0 1px 3px #000;box-shadow:0 2px 12px rgba(0,0,0,.6);cursor:pointer}
+  #bTrenchAttack{display:none;position:fixed;left:50%;top:76px;transform:translateX(-50%);pointer-events:auto!important;z-index:999999;
+    min-width:150px;padding:11px 26px;border:2px solid #d5b47b;border-radius:5px;
+    background:rgba(77,42,22,.94);color:#fff0c5;font:inherit;font-size:23px;letter-spacing:.3em;
+    text-shadow:0 1px 3px #000;box-shadow:0 2px 12px rgba(0,0,0,.6);cursor:pointer}
+  #bTrenchAttack:active{background:rgba(138,81,38,.98)}
+  #bTrenchAttack:disabled{opacity:.55;cursor:default}
+  #bMtnOpen{display:none;position:fixed;z-index:36;left:50%;bottom:calc(26px + var(--sab));transform:translateX(-50%);
+    min-width:112px;padding:12px 28px;border:2px solid #f5df9c;border-radius:6px;
+    background:rgba(83,48,18,.94);color:#fff0bf;font:inherit;font-size:23px;letter-spacing:.25em;
+    text-shadow:0 1px 3px #000;box-shadow:0 2px 12px rgba(0,0,0,.65);cursor:pointer;pointer-events:auto}
+  #bMtnOpen:active{background:rgba(174,117,36,.98);transform:translateX(-50%) scale(.97)}
+  html.touch #bMtnOpen{bottom:calc(112px + var(--sab));min-width:100px;padding:10px 24px;font-size:21px}
+  #arrows{position:absolute;right:28px;bottom:24px;font-size:20px;text-shadow:0 1px 3px #000;text-align:right}
+  #arrows b{font-size:36px;color:#ffe38a}
+  #radar{position:absolute;right:20px;top:20px;width:150px;height:150px;border-radius:50%;
+    background:rgba(0,20,0,.35);border:2px solid rgba(232,217,168,.7);left:auto}
+  #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
+  #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 2px #000}
+  #cross:before{left:10px;top:0;width:2px;height:22px}
+  #cross:after{top:10px;left:0;height:2px;width:22px}
+  #hitmark{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
+  #hitmark:before,#hitmark:after{content:"";position:absolute;background:#fff2a0}
+  #hitmark:before{left:16px;top:0;width:2px;height:34px}
+  #hitmark:after{top:16px;left:0;height:2px;width:34px}
+  #subtitle{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);max-width:80%;padding:6px 14px;border-radius:6px;background:rgba(0,0,0,.45);color:#ffe9b8;font-size:17px;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+  #popup{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:26px;color:#ffe38a;
+    text-shadow:0 2px 4px #000;opacity:0;font-weight:bold}
+  #banner{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:56px;letter-spacing:.3em;
+    text-shadow:0 3px 10px #000,0 0 30px rgba(255,200,80,.5);opacity:0;transition:opacity .4s}
+  #banner small{display:block;font-size:22px;letter-spacing:.2em;margin-top:8px}
+  html.touch #banner{font-size:26px!important;max-width:86vw;white-space:normal;line-height:1.25;left:50%;transform:translateX(-50%)}
+  html.touch #banner small{font-size:13px!important;letter-spacing:.04em;white-space:normal;line-height:1.4}
+  #hurt{position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(235,235,235,.6) 100%)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(10,10,20,.35),rgba(0,0,0,.8));text-align:center}
+  /* 段が増えて縦に収まらないとき、中央寄せだと上が画面外に出て押せなかった：上から並べ、余白は上下の auto で（収まるときは中央、溢れるときは上からスクロール） */
+  .screen{justify-content:flex-start;height:100%;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-top:max(8px,var(--sat,0px));padding-bottom:12px;box-sizing:border-box} .screen > :first-child{margin-top:auto} .screen > :last-child{margin-bottom:auto}
+  @media (max-height:500px){ #stagesel .srow button{padding-top:3px;padding-bottom:3px} }
+  .screen h1{font-size:72px;margin:0;letter-spacing:.2em;text-shadow:0 4px 16px #000,0 0 40px rgba(255,190,80,.35)}
+  .screen h2{font-size:24px;margin:8px 0 28px;font-weight:normal;letter-spacing:.4em;color:#e8d9a8}
+  .screen p{margin:4px;font-size:16px;line-height:1.7;text-shadow:0 1px 3px #000}
+  .btn{margin:22px 10px 0;padding:12px 56px;font-size:24px;letter-spacing:.4em;color:#fff;cursor:pointer;
+    background:linear-gradient(#8a2a1e,#5a160f);border:2px solid #e8d9a8;border-radius:4px;font-family:inherit}
+  .btn:hover{filter:brightness(1.25)}
+  .help{margin-top:26px;padding:12px 24px;background:rgba(0,0,0,.45);border:1px solid rgba(232,217,168,.4);border-radius:4px}
+  #pause,#over{display:none}
+  #pause{z-index:60} body.paused #cvfBar,body.paused #cvfTalk,body.paused #cvfAskM,body.paused #subtitle{display:none!important}   /* 一時停止中は宴の釦・字幕を隠す（再開ボタンと重ならない） */
+  /* ---- タッチ操作 ---- */
+  #touchui{display:none;position:absolute;inset:0;z-index:5}
+  html.touch body.playing #touchui{display:block}
+  #touchlayer{position:absolute;inset:0;touch-action:none}
+  .tbtn{position:absolute;border-radius:50%;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.55);color:#fff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;line-height:1.2;touch-action:none;
+    -webkit-user-select:none;user-select:none;text-shadow:0 1px 2px #000;box-sizing:border-box}
+  .tbtn small{font-size:10px;opacity:.85}
+  .tbtn.on{background:rgba(255,200,80,.38);border-color:#ffe38a}
+  #bAtk{right:calc(26px + var(--sar));bottom:calc(30px + var(--sab));width:118px;height:118px;font-size:24px;font-weight:bold}
+  #bWpn{right:calc(158px + var(--sar));bottom:calc(22px + var(--sab));width:76px;height:76px}
+  #bRun{right:calc(150px + var(--sar));bottom:calc(112px + var(--sab));width:66px;height:66px}
+  #bThrow{display:none}
+  #bJump{right:calc(70px + var(--sar));bottom:calc(160px + var(--sab));width:60px;height:60px;font-size:14px}
+  #bPause{right:calc(130px + var(--sar));top:12px;width:58px;height:44px;border-radius:10px;font-size:13px}
+  #joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);
+    background:rgba(0,0,0,.18);pointer-events:none;opacity:.55}
+  #joy.on{opacity:1}
+  #knob{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.45);border:2px solid rgba(255,255,255,.8);box-sizing:border-box}
+  .help-touch{display:none}
+  html.touch .help-desk{display:none}
+  html.touch .help-touch{display:block}
+  html.touch #weapons{display:none}
+  html.touch #arrows{right:auto;left:50%;transform:translateX(-50%);bottom:calc(6px + var(--sab));font-size:15px}
+  html.touch #arrows b{font-size:24px}
+  html.touch #radar{width:100px;height:100px;right:calc(14px + var(--sar));top:10px}
+  html.touch #hpbox{left:calc(16px + var(--sal));top:12px;width:190px}
+  html.touch #stats{left:calc(16px + var(--sal));top:52px;font-size:14px;line-height:1.4}
+  html.touch #stats b{font-size:18px}
+  #rotate{display:none;position:fixed;inset:0;z-index:100;background:#0d0d14;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:22px;letter-spacing:.1em}
+  #rotate .ph{width:54px;height:92px;border:4px solid #e8d9a8;border-radius:10px;margin-bottom:22px;animation:rot 2s ease-in-out infinite}
+  @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+  @media (orientation: portrait){ html.touch #rotate{display:flex} }
+  @media (max-height: 520px){
+    .screen h1{font-size:40px} .screen h2{font-size:16px;margin:4px 0 10px} .screen p{font-size:13px;margin:2px;line-height:1.5}
+    .btn{margin-top:10px;padding:8px 40px;font-size:20px} .help{margin-top:10px;padding:6px 14px}
+    #wavebox .w{font-size:20px} #wavebox .r{font-size:12px} #banner{font-size:34px} #banner small{font-size:15px}
+  }
+  #loading{position:absolute;bottom:20px;width:100%;text-align:center;font-size:14px;opacity:.7}
+  /* 英国淑女編：会話の窓（英語の声＋日本語字幕・選択肢） */
+  #lifesel{margin-top:10px;display:flex;gap:10px;justify-content:center;align-items:center}
+  #lifesel span{font-size:13px;letter-spacing:.3em;color:rgba(232,217,168,.7)}
+  #lifesel button{font:inherit;font-size:18px;letter-spacing:.2em;padding:8px 22px;color:#f4ead0;background:linear-gradient(rgba(60,90,60,.55),rgba(20,30,24,.55));border:1px solid rgba(190,230,180,.6);cursor:pointer;border-radius:3px}
+  #lifesel button.on{background:rgba(220,240,210,.92);color:#16201a;border-color:#e8f0d8}
+  #palClock{display:none;position:fixed;right:10px;top:150px;z-index:30;background:rgba(10,10,14,.55);border:1px solid rgba(232,217,168,.45);border-radius:6px;padding:6px 8px;color:#f0e6c8;font-family:serif;text-align:center;pointer-events:auto}
+  #palTime{font-size:24px;letter-spacing:.08em}
+  #palSlots{display:flex;gap:4px;margin-top:4px}
+  #palSlots button{font:inherit;font-size:14px;padding:3px 8px;color:#e8d9a8;background:rgba(0,0,0,.35);border:1px solid rgba(232,217,168,.45);border-radius:3px;cursor:pointer}
+  #palSlots button.on{background:rgba(232,217,168,.9);color:#1a1410}
+  #palEvBtns{display:flex;gap:4px;margin-top:4px}
+  #palEvBtns button{font:inherit;font-size:12px;padding:2px 6px;color:#f0e2b8;background:rgba(60,20,20,.45);border:1px solid rgba(232,217,168,.4);border-radius:3px;cursor:pointer}
+  #palFloorName{font-size:12px;margin-top:4px;opacity:.85;max-width:190px}
+  #palFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .4s;z-index:40}
+  html:not(.pal) #palClock{display:none!important}
+  #palAct{position:fixed;left:10px;top:44%;z-index:30;display:flex;flex-direction:column;gap:6px}
+  #palAct button{font:13px serif;letter-spacing:.1em;padding:5px 9px;color:#f0e6c8;background:rgba(10,10,14,.5);border:1px solid rgba(232,217,168,.4);border-radius:5px;opacity:.8;touch-action:manipulation}
+  html:not(.pal) #palAct{display:none!important}
+  #stagesel button.frarc:not(.on){border-color:rgba(150,180,255,.6);background:linear-gradient(rgba(24,48,120,.5),rgba(16,18,40,.5))}
+  #stagesel button.usarc:not(.on){border-color:rgba(255,170,110,.65);background:linear-gradient(rgba(150,70,30,.5),rgba(50,24,14,.5))}
+  #stagesel button.ukarc:not(.on){border-color:rgba(255,190,190,.55);background:linear-gradient(rgba(120,30,40,.45),rgba(40,20,30,.45))}
+  html.abobs #weapons, html.abobs #arrows, html.abobs #stats, html.abobs #bWpn, html.abobs #bThrow, html.abobs #bAtk, html.abobs #wavetxt, html.abobs #remain{display:none!important}
+  html.ukmeet #weapons, html.ukmeet #arrows, html.ukmeet #stats, html.ukmeet #bWpn, html.ukmeet #bThrow{display:none!important} html.ukmeet.ukdlgon #target{opacity:0!important}
+  html.ud #hpbox,html.ud #stats,html.ud #weapons,html.ud #arrows,html.ud #radar,html.ud #cross{display:none!important}
+  #udHud{display:none}
+  html.udplay #udHud{display:flex!important;position:fixed;left:calc(4px + env(safe-area-inset-left,0px));top:8%;z-index:120;flex-direction:column;gap:3px;pointer-events:auto;max-height:80vh}
+  html.udplay #udHud button{font:12px/1.15 sans-serif;padding:5px 6px;min-width:44px;min-height:34px;border-radius:6px;border:1px solid #e8d9a8;background:rgba(12,14,18,.88);color:#fff;touch-action:manipulation}
+  html.udplay #udHud button.on{background:rgba(168,110,28,.95);border-color:#ffe38a}
+  html.udplay #udHud .gnd{display:none}
+  html.udgnd #udHud .pre{display:none}
+  html.udgnd #udHud .gnd{display:block}
+  html.udplay #udHud .end{display:none}
+  html.udplay.udheld #udHud .end{display:block}
+  html.udplay #touchlayer{left:72px}
+  html.udplay:not(.udgnd) #bWpn,html.udplay:not(.udgnd) #bJump{display:none!important}
+  #ukdlg{display:none;position:absolute;left:50%;bottom:calc(110px + var(--sab,0px));transform:translateX(-50%);width:min(860px,92vw);padding:14px 20px 12px;border-radius:12px;
+    background:linear-gradient(rgba(14,18,30,.86),rgba(10,12,20,.9));border:1px solid rgba(220,200,160,.45);color:#f3ead8;z-index:30;pointer-events:auto;box-shadow:0 6px 30px rgba(0,0,0,.45)}
+  #ukdlgPic{display:none;float:left;width:92px;height:92px;border-radius:50%;object-fit:cover;margin:0 16px 4px 0;border:2px solid rgba(255,217,160,.75);background:#222}
+  #ukdlgName{font:bold 18px "Hiragino Mincho ProN","Yu Mincho",serif;color:#ffd9a0;margin-bottom:6px} #ukdlgName small{font-size:13px;color:#cdbfa6;margin-left:10px;font-weight:normal}
+  #ukdlgEn{font:italic 20px Georgia,"Times New Roman",serif;line-height:1.35;color:#fff} #ukdlg.jp #ukdlgEn{display:none}
+  #ukdlgJa{font:17px "Hiragino Mincho ProN","Yu Mincho",serif;line-height:1.5;color:#e9e2cf;margin-top:4px}
+  #ukdlgHint{font-size:12px;color:#a99f8c;text-align:right;margin-top:4px}
+  #ukdlgChoices{clear:both;display:flex;flex-direction:column;gap:7px;margin-top:10px;overscroll-behavior:contain;pointer-events:auto;padding-right:4px;touch-action:pan-y;-webkit-overflow-scrolling:touch} #ukdlg{pointer-events:auto} #ukdlgChoices button{flex:0 0 auto;min-height:48px} #ukdlgChoices .uknav{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:2px} #ukdlgChoices .uknav span{color:#ffd9a0;min-width:54px;text-align:center} #ukdlgChoices .uknav button.pg{text-align:center;min-width:96px} #ukdlgChoices .uknav button.cl{margin-left:auto} #ukdlgChoices button.kbsel,#secmenu button.kbsel{outline:2px solid #ffd9a0;background:rgba(150,100,50,.75)} #ukdlgChoices:empty{display:none}
+  #ukdlgChoices button{text-align:left;font:16px "Hiragino Mincho ProN","Yu Mincho",serif;color:#fff;background:rgba(80,60,40,.55);border:1px solid rgba(255,220,170,.4);border-radius:8px;padding:8px 12px;cursor:pointer}
+  #ukdlgChoices button:hover{background:rgba(150,100,50,.7)} #ukdlgChoices b{display:inline-block;width:22px;color:#ffd9a0} #ukdlgChoices small{display:block;margin-left:26px;font-size:12px;color:#cdbfa6}
+  @media (max-width:820px),(max-height:500px){#ukdlg{bottom:calc(96px + var(--sab,0px));padding:9px 12px} #ukdlgEn{font-size:15px} #ukdlgJa{font-size:13px} #ukdlgChoices button{font-size:14px;padding:10px 12px;min-height:44px}  #ukdlg{width:94vw;max-height:calc(100dvh - 120px);overflow:hidden} #ukdlgPic{width:58px;height:58px;margin-right:10px}}
+html.kaigi #wcanvas,html.kaigi #stats,html.kaigi #wavebox,html.kaigi #arrows,html.kaigi #weapons,html.kaigi #bAtk,html.kaigi #bAtkL,html.kaigi #bWpn,html.kaigi #bWpnL,html.kaigi #bThrow,html.kaigi #cross{display:none!important}
+html.sendai #wcanvas,html.sendai #stats,html.sendai #wavebox,html.sendai #arrows,html.sendai #weapons,html.sendai #bAtk,html.sendai #bAtkL,html.sendai #bWpn,html.sendai #bWpnL,html.sendai #bThrow,html.sendai #cross{display:none!important}
+html.amazon #wcanvas,html.amazon #arrows,html.amazon #weapons,html.amazon #bAtk,html.amazon #bAtkL,html.amazon #bWpn,html.amazon #bWpnL,html.amazon #bThrow{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="paint"></canvas>
+<canvas id="wcanvas"></canvas>
+
+<div id="hud">
+  <div id="ukdlg"><img id="ukdlgPic" alt=""><div id="ukdlgName"></div><div id="ukdlgEn"></div><div id="ukdlgJa"></div><div id="ukdlgChoices"></div><div id="ukdlgHint">E / クリック / 話すボタンで次へ</div></div>
+  <div id="hurt"></div>
+  <div id="hpbox"><div class="lbl">体力 <span id="hptxt">100</span></div><div id="hpbar"><div id="hpfill"></div></div></div>
+  <div id="stats">撃破数 <b id="kills">0</b><br><span style="font-size:15px;color:#9fd0ff">味方撃破 <b id="allykills" style="font-size:18px;color:#9fd0ff">0</b></span></div>
+  <div id="wavebox" class="serif"><div class="w" id="wavetxt">第一波</div><div class="r" id="remain">残敵 0</div></div>
+  <canvas id="radar" width="150" height="150"></canvas>
+  <div id="cross"></div><div id="target"></div><div id="hitmark"></div><div id="popup" class="serif"></div><div id="subtitle" class="serif"></div><div id="ladhint" class="serif"></div><div id="sqrep" class="serif" onclick="this.style.display='none'"></div>
+  <div id="banner" class="serif"></div>
+  <div id="talk">秘書課の侍女に頼む（E / 頼むボタン）</div><div id="hqtag"></div>
+  <div id="cook"><span></span><div class="bar"><div id="cookbar"></div></div><button id="onigiriRem">「手塩にかけたおむすびだね」（T）</button></div>
+  <div id="weapons"><div id="wp0">[1] 弓矢</div><div id="wp1">[2] 懐刀</div></div>
+  <button id="bGod" class="serif" type="button">無敵</button>
+  <button id="bCvEnd" type="button">作戦終了</button>
+  <div id="holdEndBar" class="serif"><div id="holdEndTxt"></div><button type="button" id="bHoldEnd">終了</button></div>
+  <div id="frfTide" class="serif"><div class="lab">潮</div><div id="frfTideBar"><i id="frfTideFill"></i></div><div id="frfTideTxt">引き潮</div></div>
+  <button id="bFrfVolley" class="serif" type="button">斉射</button>
+  <div id="frfArea"></div>
+
+  <div id="arrows">矢の数 <b id="arrowcnt">30</b> / <span id="arrowmax">40</span></div>
+</div>
+<button id="bMtnOpen" class="serif" type="button" aria-label="本丸の扉を開く">開く</button>
+
+<div id="touchui">
+  <div id="touchlayer"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div class="tbtn" id="bAtk"><span>攻撃</span><small id="bAtkL">長押しで引く</small></div>
+  <div class="tbtn" id="bWpn"><span>武器切替</span><small id="bWpnL">弓矢</small></div>
+  <div class="tbtn" id="bRun"><span>走る</span></div>
+  <div class="tbtn" id="bThrow"><span>投げる</span></div>
+  <div class="tbtn" id="bJump"><span>跳ぶ</span></div>
+  <div class="tbtn" id="bPause">一時停止</div>
+  <div class="tbtn" id="bTalk"><span>頼む</span></div>
+  <div class="tbtn" id="bLad"><span>梯子</span><small id="bLadL">上る</small></div>
+</div>
+<div id="udHud">
+  <button type="button" class="pre" data-k="cockpit">操縦</button>
+  <button type="button" class="pre" data-k="door">降下</button>
+  <button type="button" class="pre" data-k="gunF">前</button>
+  <button type="button" class="pre" data-k="gunL">左</button>
+  <button type="button" class="pre" data-k="gunR">右</button>
+  <button type="button" class="pre" data-k="gunB">後</button>
+  <button type="button" class="pre" data-k="ext">外</button>
+  <button type="button" class="pre" data-k="use">歩く</button>
+  <button type="button" class="pre" data-k="jump">空挺</button>
+  <button type="button" class="gnd" data-k="bow">弓</button>
+  <button type="button" class="gnd" data-k="knife">刀</button>
+  <button type="button" class="gnd" data-k="shoot">射る</button>
+  <button type="button" data-k="run">走る</button>
+  <button type="button" class="end" data-k="end">終了</button>
+</div>
+<button id="bFix" class="serif" type="button"><span>修理</span><small>タイヤ</small></button>
+<div id="rotate"><div class="ph"></div>横向きにしてください<br><small style="font-size:14px;opacity:.7;margin-top:10px;display:block">スマホを横に回すと遊べます</small></div>
+
+<div id="title" class="screen">
+  <h1 class="serif">孤影の弓</h1>
+  <h2 class="serif">― 模擬戦 ―</h2>
+  <p id="buildtag" class="serif" style="font-size:14px;letter-spacing:.12em;color:#ffe9b8;margin:0 0 6px">版 20261031zk</p>
+  <p class="serif" style="color:#e8d9a8">姿は一人。山城の門は、破城隊が担いで突く。</p>
+  <p>青組のあなたは、侍女たちと共に山城を攻め上る。頭上の味方と敵の数は、戦闘員だけでなく医務班や本陣の者も含む。橙組にも救護班がいる。</p>
+  <p>武器はすべて練習用（たんぽ矢・刃引きの懐刀）。当てれば「戦死判定」だ。</p>
+  <div id="stagesel" class="serif"><div class="stabs"><button type="button" data-tab="kihon">基本</button><button type="button" data-tab="uk">英国淑女編</button><button type="button" data-tab="fr">フランス人形編</button><button type="button" data-tab="kaisen">近代海戦</button><button type="button" data-tab="tenhou">天鳳</button><button type="button" data-tab="us">アメリカ西部編</button></div><div class="srow" data-cat="kihon"><span class="slab">基本</span><button type="button" class="sarr" data-dir="-1" aria-label="左へ">◀</button><div class="strack"><button data-st="plains" title="平原の戦い">平原の戦い</button><button data-st="twofront" title="二正面戦">二正面戦</button><button data-st="fort" title="櫃の戦い">櫃の戦い</button><button data-st="plane" title="機内の戦い">機内の戦い</button><button data-st="castle" title="城の戦い">城の戦い</button><button data-st="beach" title="浜の戦い">浜の戦い</button><button data-st="snow" title="極寒の戦い">極寒の戦い</button><button data-st="fubuki" title="吹雪の山岳行軍">吹雪の山岳行軍</button><button data-st="mtn" title="山城の戦い">山城の戦い</button><button data-st="yamajiro" title="山城の守り">山城の守り</button><button data-st="airport" title="空港の戦い">空港の戦い</button><button data-st="trench" title="塹壕の戦い">塹壕の戦い</button><button data-st="nightRaid" title="月影の関所">月影の関所</button><button data-st="island" title="無人島サバイバル">無人島サバイバル</button><button data-st="nanban" title="南蛮の戦い">南蛮の戦い</button></div><button type="button" class="sarr" data-dir="1" aria-label="右へ">▶</button></div><div class="srow" data-cat="uk"><span class="slab">英国淑女編</span><button type="button" class="sarr" data-dir="-1" aria-label="左へ">◀</button><div class="strack"><button data-st="ukMeet" class="ukarc" title="英国淑女編 第一幕 邂逅">第一幕 邂逅</button><button data-st="ukHarbor" class="ukarc" title="英国淑女編 第二幕 砲火">第二幕 砲火</button><button data-st="ukNight" class="ukarc" title="英国淑女編 第三幕 夜襲">第三幕 夜襲</button><button data-st="ukPrincess" class="ukarc" title="英国淑女編 第四幕 王女">第四幕 王女</button><button data-st="ukLanding" class="ukarc" title="英国淑女編 第五幕 本土">第五幕 本土</button><button data-st="ukParty" class="ukarc" title="英国淑女編 第七幕 祝勝会">第七幕 祝勝会</button></div><button type="button" class="sarr" data-dir="1" aria-label="右へ">▶</button></div><div class="srow" data-cat="fr"><span class="slab">フランス人形編</span><button type="button" class="sarr" data-dir="-1" aria-label="左へ">◀</button><div class="strack"><button data-st="frSea" class="frarc" title="フランス人形編 第一幕 海戦">第一幕 海戦</button><button data-st="frField" class="frarc" title="フランス人形編 第二幕 長弓の野">第二幕 長弓の野</button></div><button type="button" class="sarr" data-dir="1" aria-label="右へ">▶</button></div><div class="srow" data-cat="kaisen"><span class="slab">近代海戦</span><div class="strack"><button data-st="keiku" title="近代海戦 幕一「桜鳳」">幕一「桜鳳」</button><button data-st="keiku2" title="近代海戦 幕二「レトロ砲戦」">幕二「レトロ砲戦」</button><button data-st="keiku3" title="近代海戦 幕三「輸送機強襲」">幕三「輸送機強襲」</button><button data-st="keiku4" title="近代海戦 幕四「船旅」">幕四「船旅」</button><a href="keiku5.html" title="近代海戦 幕六「鳳翔 — 二つの巨艦」" style="display:inline-block;flex:0 0 auto;scroll-snap-align:start;font-size:14px;letter-spacing:.1em;padding:5px 13px;white-space:nowrap;color:#f4e8c5;text-decoration:none;border:1px solid rgba(232,217,168,.65);border-radius:4px;background:linear-gradient(135deg,rgba(42,76,91,.9),rgba(15,32,45,.95))">幕六「鳳翔 — 二つの巨艦」</a><button data-st="ab1" title="近代海戦 幕五「帰還」">幕五「帰還」</button><button data-st="ab2" title="近代海戦 幕五 第二幕「出撃」">幕五-二「出撃」</button><button data-st="ab3" title="近代海戦 幕五 第三幕「特攻」">幕五-三「特攻」</button><button data-st="ab4" title="近代海戦 幕五 第四幕「夜」">幕五-四「夜」</button><button data-st="ab5" title="近代海戦 幕五 第五幕「軍議・講和」">幕五-五「軍議・講和」</button><button data-st="ab6" title="近代海戦 幕五 第六幕「裁判」">幕五-六「裁判」</button></div></div><div class="srow" data-cat="tenhou"><span class="slab">天鳳</span><button type="button" class="sarr" data-dir="-1" aria-label="左へ">◀</button><div class="strack"><button data-st="tenhou" title="天鳳 新武装客船「天鳳」">第一話 新武装客船「天鳳」</button><button data-st="kessen2" title="決戦2「白壁城」">決戦2「白壁城」</button><button data-st="ks2Feast" title="白壁城祝勝会（決戦2 のあと）">白壁城祝勝会</button><button data-st="sangaku" title="山岳の関所（中国南部の山道・三つの関所と山頂の砦）">山岳の関所</button><button data-st="kosui" title="南蛮行軍（先鋒の跡を辿り、妻娘返らずの湖を渡り、湖を背に祝融の藤甲兵と戦う）">南蛮行軍</button><button data-st="tessha" title="丘陵の鉄車（南蛮行軍のあと。丘の野営陣に匈奴の鉄車。下りて白石隊を救うか、丘から弓で援護するか）">丘陵の鉄車</button><button data-st="heigen" title="平原の大会戦（味方 九隊 約1300 対 中国軍 約1400。中国軍は隊列なしの波状突撃・大刀・投げナイフ・ブーメラン・散らばる騎馬。味方は盾持ち・騎乗の隊長・方円/魚鱗/鶴翼/長蛇/鋒矢/衡軛/雁行/鉤矢・隊どうしの援護。戦える隊が一つ以下か九割を失った側が降伏）">平原の大会戦</button><button data-st="kaigi" title="月例総督会議（世界統一のあと。宮殿の大広間から、二十人の総督と画面越しの会議）">月例総督会議</button><button data-st="sendai" title="仙台 御視察（一泊二日。新幹線で仙台へ。知事・市長・経済界との懇談会、港湾視察、夕食会、学院。最後に綾瀬が採点）">仙台 御視察</button><button data-st="amazon" title="南米の森（殿は輿、侍女 約四百。密林・川・沼を抜けて集落跡へ。獣に気をつけて）">南米の森</button></div><button type="button" class="sarr" data-dir="1" aria-label="右へ">▶</button></div><div class="srow" data-cat="us"><span class="slab">アメリカ西部編</span><button type="button" class="sarr" data-dir="-1" aria-label="左へ">◀</button><div class="strack"><button data-st="usDuel" class="usarc" title="アメリカ西部編 第一幕 荒野の決闘">第一幕 荒野の決闘</button><button data-st="usTown" class="usarc" title="アメリカ西部編 第二幕 城下町・平城・宮殿・山城・総構え">第二幕 城下町・平城・宮殿・山城・総構え</button><button data-st="usRaid" class="usarc" title="アメリカ西部編 第三幕 陸攻出撃">第三幕 陸攻出撃</button><button data-st="usDrop" class="usarc" title="アメリカ西部編 第四幕 空挺降下">第四幕 空挺降下</button></div><button type="button" class="sarr" data-dir="1" aria-label="右へ">▶</button></div></div>
+  <div id="lifesel" class="serif"><span>日常</span><button data-st="palace" class="lifearc">宮殿の日常</button></div>
+  <div id="modesel" class="serif" style="display:none"><button data-md="def">守る</button><button data-md="atk">攻める</button></div>
+  <p id="stagedesc"></p>
+  <button class="btn serif" id="startBtn">開始</button>
+  <div class="help help-desk">
+    <p>移動：W A S D　／　走る：Shift　／　跳ぶ：Space　／　視点：マウス</p>
+    <p>武器切替：1・2 キー または ホイール</p>
+    <p>弓矢（練習矢）：左クリック長押しで引き絞り、離して射る（右クリックで引き戻し）</p>
+    <p>懐刀（練習用）：左クリックで突き（正面・至近距離の一人のみ）</p>
+    <p>頭上の▼が青＝味方、橙＝敵。味方にも当たるので注意（味方撃破として記録）。</p>
+    <p>竹束は矢を何度か受けると壊れる。照準を侍女に合わせると顔・名前・性格が分かる。櫃の戦いでは梯子に向かって W で上り、S で下りる。</p>
+    <p>一時停止：Esc</p>
+  </div>
+  <div class="help help-touch">
+    <p>左側をドラッグ：移動（スティック）　／　右側をドラッグ：視点</p>
+    <p>攻撃：弓は長押しで引き、離して射る ／ 懐刀はタップで突く（押したままドラッグで視点も動く）</p>
+    <p>武器切替・走る（切替式）・跳ぶ・一時停止はボタンで。頭上の▼：青＝味方、橙＝敵</p>
+  </div>
+  <div id="loading">読み込み中…</div>
+</div>
+
+<div id="secmenu" class="screen-menu"><div class="panel serif">
+  <h3 id="secName">秘書課 白瀬 澄</h3><div class="sub">王から秘書へのご命令（本陣の中は安全。戦は続いています）　味方の方針：<b id="stance">攻勢</b></div>
+  <div class="grid" id="secmain">
+    <button data-req="seppuku" style="grid-column:1/3">もう負けそうだからここまでだ。潔く切腹せよ。俺もあとを追う<small>本陣の者だけが腹を切る。殿は切らない</small></button>
+    <button data-req="coldclothes" class="snowOnly">その服装、寒くない（笑）？<small>秘書が答える</small></button>
+    <button data-req="tea">お茶を淹れて<small>体力回復</small></button>
+    <button data-req="report">戦況を報告して<small>味方・敵の数・分隊ごと</small></button>
+    <button data-req="plan">作戦を相談<small>攻勢／守勢の切替</small></button>
+    <button data-req="shoulder">肩を揉んでくれ<small>秘書が応じ、しばらく矢の回復が速くなる</small></button>
+    <button data-req="corpse" style="grid-column:1/3">遺体で遊ぶから持ってこい<small>倒れた兵を本陣の休息所へ運ぶ</small></button>
+    <button data-req="fan">扇であおいで<small>ひと休み</small></button>
+    <button data-req="arrows">矢を補充して<small>矢が満タンに</small></button>
+    <button data-req="feet" class="nanbanOnly" style="display:none">足元見て<small>近くの仕掛けに印がつく</small></button>
+    <button data-req="probe" class="nanbanOnly" style="display:none">棒で突いて進め<small>先頭が地面を突く。進みは遅いが仕掛けが見つかる</small></button>
+    <button data-req="follow">一緒に来て<small>弓で援護しながら同行</small></button>
+    <button data-req="back">本陣に戻って<small>同行をやめて本陣へ</small></button>
+    <button data-req="meal" style="grid-column:1/3">お腹が減った。何か作って<small>料理を選ぶ。本陣で食べると体力が回復</small></button>
+    <button id="secRemark" style="grid-column:1/3">感想を言う<small>戦況についてひとこと</small></button>
+    <button data-req="ca" class="caOnly" style="grid-column:1/3">「CAさんみたいなことしてよ」<small>機内だけの無茶振り</small></button>
+  </div>
+  <div class="grid" id="sec2main" style="display:none">
+    <button data-req2="tea">お茶を淹れて<small>体力回復</small></button>
+    <button data-req2="report">戦況を報告して<small>味方・敵の数・分隊ごと</small></button>
+    <button data-req2="shoes">靴を磨いて<small>60秒間 移動が速い</small></button>
+    <button data-req2="carry">荷物を持って<small>矢筒を持って同行：矢の上限+10・少しずつ補充</small></button>
+    <button data-req2="home" style="grid-column:1/3">本陣に戻って<small>荷物持ちをやめて本陣へ</small></button>
+    <button data-req2="ca" class="caOnly" style="grid-column:1/3">「CAさんみたいなことしてよ」<small>機内だけの無茶振り</small></button>
+  </div>
+  <div class="grid" id="ojoumain" style="display:none">
+    <button data-req3="tea">お茶を淹れて<small>体力回復</small></button>
+    <button data-req3="report">戦況を報告して<small>味方・敵の数・分隊ごと</small></button>
+    <button data-req3="follow">一緒に来て<small>そばについて同行（戦わない）</small></button>
+    <button data-req3="home">本陣に戻って<small>同行をやめて本陣へ</small></button>
+    <button data-req3="praise" style="grid-column:1/3">「いつも助かるよ」<small>ねぎらう</small></button>
+    <button data-req3="ca" class="caOnly" style="grid-column:1/3">「CAさんみたいなことしてよ」<small>機内だけの無茶振り</small></button>
+  </div>
+  <div class="grid" id="fumimain" style="display:none">
+    <button data-req4="tea">お茶を淹れて<small>体力回復</small></button>
+    <button data-req4="report">戦況を報告して<small>味方・敵の数・分隊ごと</small></button>
+    <button data-req4="record" style="grid-column:1/3">戦の記録を読んで<small>開戦からの時間・殿の撃破・両軍の戦死判定・救護で起き上がった数</small></button>
+    <button data-req4="follow">一緒に来て<small>後ろで記録を取りながら同行（戦わない）</small></button>
+    <button data-req4="home">本陣に戻って<small>同行をやめて本陣へ</small></button>
+    <button data-req4="praise" style="grid-column:1/3">「いつも丁寧な記録をありがとう」<small>ねぎらう</small></button>
+    <button data-req4="ca" class="caOnly" style="grid-column:1/3">「CAさんみたいなことしてよ」<small>機内だけの無茶振り</small></button>
+  </div>
+  <div class="grid" id="sysmain" style="display:none">
+    <button data-req5="flare" style="grid-column:1/3">狼煙を上げて<small>30秒間 敵の居場所を照らす（敵がほんのり橙に光る・レーダーに輪）。90秒に一度</small></button>
+    <button data-req5="report">戦況を報告して<small>味方・敵の数・分隊ごと</small></button>
+    <button data-req5="check">仕掛けの具合は？<small>狼煙の用意ができているか</small></button>
+    <button data-req5="praise" style="grid-column:1/3">「いつも陣の仕掛けをありがとう」<small>ねぎらう</small></button>
+    <button data-req5="ca" class="caOnly" style="grid-column:1/3">「CAさんみたいなことしてよ」<small>機内だけの無茶振り</small></button>
+  </div>
+  <div class="grid" id="secremarks" style="display:none;margin-top:8px">
+    <button data-rem="paint">「あの櫃、だいぶ射られてるね」</button>
+    <button data-rem="east">「東の櫃が押されてるね」</button>
+    <button data-rem="allies">「味方がよく粘ってるね」</button>
+    <button data-rem="archers">「敵の弓兵が多いね」</button>
+    <button class="back" data-sub-back style="grid-column:1/-1">戻る<small>用件の一覧へ</small></button>
+  </div>
+  <div class="grid" id="secdrinks" style="display:none;margin-top:8px">
+    <button data-drink="tea">お茶<small>体力 少し回復</small></button>
+    <button data-drink="water">お水<small>体力 少し回復</small></button>
+    <button class="back" data-sub-back style="grid-column:1/-1">戻る<small>用件の一覧へ</small></button>
+  </div>
+  <div class="grid" id="secmeals" style="display:none;margin-top:8px;grid-template-columns:1fr 1fr 1fr">
+    <button data-meal="onigiri">おむすび</button>
+    <button data-meal="miso">味噌汁</button>
+    <button data-meal="chazuke">お茶漬け</button>
+    <button class="back" data-sub-back style="grid-column:1/-1">戻る<small>用件の一覧へ</small></button>
+  </div>
+  <button id="secOnigiri" style="display:none;width:100%;margin-top:8px">「手塩にかけたおむすびだね」</button>
+  <div id="secsay"></div>
+  <button id="secClose" class="back">戻る<small>閉じて戦場へ（E）</small></button>
+</div></div>
+
+<div id="pause" class="screen">
+  <h1 class="serif" style="font-size:52px">一時停止</h1>
+  <div id="roster" class="serif"></div>
+  <button class="btn serif" id="resumeBtn">再開</button>
+  <button class="btn serif" id="quitBtn" style="font-size:18px;padding:8px 30px">タイトルへ</button>
+</div>
+
+<div id="over" class="screen">
+  <h1 class="serif">敗北</h1>
+  <h2 class="serif">あなたに戦死判定が下った</h2>
+  <p id="result"></p>
+  <div><button class="btn serif" id="kfBtn" style="display:none">白壁城祝勝会へ</button>
+  <button class="btn serif" id="retryBtn">再挑戦</button>
+  <button class="btn serif" id="titleBtn" style="font-size:18px;padding:8px 30px">タイトルへ</button></div>
+</div>
+
+<button id="bTrenchAttack" class="serif" type="button">攻めろ！</button>
+<button id="bKs2Go" class="serif" type="button">総攻撃の合図（F）</button>
+<div id="ks2Area"><button data-a="S" type="button" title="南門（6）">南</button><button data-a="E" type="button" title="東門（7）">東</button><button data-a="W" type="button" title="西門（8）">西</button><button data-a="N" type="button" title="北門（9）">北</button><button data-a="H" type="button" title="本隊（0）">本隊</button></div><div id="ks2Tac"><button data-s="S" data-lb="南援護（Shift+6）" type="button">南援護</button><button data-s="E" data-lb="東援護（Shift+7）" type="button">東援護</button><button data-s="W" data-lb="西援護（Shift+8）" type="button">西援護</button><button data-s="N" data-lb="北援護（Shift+9）" type="button">北援護</button></div><div id="ks2Info"></div>
+<script type="importmap">{"imports":{"three":"./lib/three_shim.mjs"}}</script>
+<script src="lib/three.min.js"></script>
+<script src="motion_sprite.js?v=20261122o"></script>
+<script src="assets/sprites.js?v=20261122o"></script>
+<script src="assets/frames/frames.js?v=20261122o"></script>
+<script src="assets/jp_jijo/ids.js?v=20261122o"></script>
+<script src="assets/frames/frames_fr.js?v=20261122o"></script>
+<script src="assets/frames/frames_omiya.js?v=20261122o"></script>
+<script src="assets/frames/frames_us.js?v=20261122o"></script>
+<script src="assets/frames/frames_vn.js?v=20261122o"></script>
+<script src="assets/frames/frames_props.js?v=20261122o"></script>
+<script src="assets/frames/cycles.js?v=20261122o"></script>
+<script>if (location.protocol === 'file:') document.write('<script src="assets/frames/frames_data.js"><\/script><script src="assets/frames/cycles_data.js"><\/script>');</script>
+<script src="assets/voices/voices.js?v=20261122o"></script>
+<script src="assets/voices/voices_situ.js?v=20261122o"></script>
+<script src="assets/voices/voices_uk.js?v=20261122o"></script>
+<script src="assets/voices/voices_uk2.js?v=20261122o"></script>
+<script src="assets/voices/voices_uk3.js?v=20261122o"></script>
+<script src="assets/voices/voices_uk4.js?v=20261122o"></script>
+<script src="assets/voices/voices_saidown.js?v=20261122o"></script>
+<script src="assets/voices/voices_uk5.js?v=20261122o"></script>
+<script src="assets/voices/voices_uk7.js?v=20261122o"></script>
+<script src="assets/voices/voices_frs.js?v=20261122o"></script>
+<script src="assets/voices/voices_usd.js?v=20261122o"></script>
+<script src="assets/voices/voices_thb.js?v=20261122o"></script>
+<script src="assets/voices/voices_rk.js?v=20261122o"></script>
+<script src="assets/voices/voices_cv.js?v=20261122o"></script>
+<script src="assets/voices/voices_cvus.js?v=20261122o"></script>
+<script src="assets/voices/voices_cvbg.js?v=20261122o"></script>
+<script src="assets/voices/voices_cvbgf.js?v=20261122o"></script>
+<script src="assets/voices/voices_ab.js?v=20261122o"></script>
+<script src="assets/voices/voices_pal.js?v=20261122o"></script>
+<script src="lib/motion_data.js"></script>
+<script src="assets/voices/voices_fb.js?v=20261122o"></script>
+<script src="assets/voices/voices_th.js?v=20261122o"></script>
+<script src="assets/voices/voices_ks2.js?v=20261122o"></script>
+<script src="assets/voices/voices_kos.js?v=20261122o"></script>
+<script src="assets/voices/voices_kf.js?v=20261122o"></script>
+<script src="assets/voices/voices_hv.js?v=20261122o"></script>
+<script src="lib/death_clips.js?v=20261122o"></script>
+<script src="lib/death_fbx.js?v=20261122o"></script>
+<script src="game.js?v=20261122o"></script>
+<script data-goatcounter="https://onnakessen.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

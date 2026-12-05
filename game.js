@@ -2281,7 +2281,7 @@ const Sfx = {
   at(p, R = 50, vol = 1) {
     const c = this.ctx; if (!c) return null;
     const dx = p.x - player.pos.x, dy = (p.y || 0) - (player.pos.y + 1.5), dz = p.z - player.pos.z, d = Math.hypot(dx, dy, dz);
-    if (d > R) return null;
+    if (!(d <= R) || !isFinite(vol)) return null;   // 位置が数でないときは鳴らさない（例外で止めない）
     const k = clamp(1 - d / R, 0, 1), g = c.createGain(); g.gain.value = (k * k * 0.92 + 0.06) * vol;
     let out = g;
     if (c.createStereoPanner) {

@@ -6313,6 +6313,7 @@ const KT_ZH = {
   take: ['营地是我们的了！', '拠点は我々のものだ！']
 };
 function ktH(x, z) {
+  if (KT.kk) return kkH(x, z);
   return 2.2 * Math.sin(x * 0.014) * Math.cos(z * 0.011) + 1.5 * Math.sin((x + 40) * 0.022 + z * 0.017) + 0.85 * Math.cos(z * 0.026 - x * 0.015);
 }
 function ktY(x, z) { return (typeof ktH === 'function' ? ktH(x, z) : 0); }
@@ -6327,6 +6328,7 @@ const KT_CAMPS = [
 ];
 function ktPaths() {
   if (KT._paths) return KT._paths;
+  if (KT.kk) { const C = kkCamps(), L = []; for (let i = 0; i + 1 < C.length; i++) L.push([C[i][0], C[i][1], C[i + 1][0], C[i + 1][1]]); for (const [a, b] of [[3, 5], [4, 6], [6, 8], [7, 9]]) L.push([C[a][0], C[a][1], C[b][0], C[b][1]]); return (KT._paths = L); }
   const L = [], seen = new Set(), add = (i, j) => { if (i === j) return; const k = i < j ? i + ',' + j : j + ',' + i; if (seen.has(k)) return; seen.add(k); L.push([KT_CAMPS[i][0], KT_CAMPS[i][1], KT_CAMPS[j][0], KT_CAMPS[j][1]]); };
   const by = { blue: [], orange: [] }; KT_CAMPS.forEach((c, i) => by[c[2]].push(i));
   for (const team of ['blue', 'orange']) {
@@ -6343,7 +6345,7 @@ function ktPaths() {
 function ktSegD(x, z, ax, az, bx, bz) { const abx = bx - ax, abz = bz - az, L2 = abx * abx + abz * abz || 1; let t = ((x - ax) * abx + (z - az) * abz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(x - ax - abx * t, z - az - abz * t); }
 function ktDirtAmt(x, z) {
   let d = 0;
-  for (const B of KT_CAMPS) { const r = Math.hypot(x - B[0], z - B[1]), R = B[4] ? 22 : 15; if (r < R) d = Math.max(d, 0.92 * Math.pow(1 - r / R, 0.65)); else if (r < R + 8) d = Math.max(d, 0.4 * (1 - (r - R) / 8)); }
+  for (const B of ktCampL()) { const r = Math.hypot(x - B[0], z - B[1]), R = B[4] ? 22 : 15; if (r < R) d = Math.max(d, 0.92 * Math.pow(1 - r / R, 0.65)); else if (r < R + 8) d = Math.max(d, 0.4 * (1 - (r - R) / 8)); }
   for (const P of ktPaths()) { const w = 4.2, dist = ktSegD(x, z, P[0], P[1], P[2], P[3]); if (dist < w) d = Math.max(d, 0.78 * (1 - dist / w)); else if (dist < w + 5.5) d = Math.max(d, 0.32 * (1 - (dist - w) / 5.5)); }
   return d > 1 ? 1 : d;
 }
@@ -6375,6 +6377,7 @@ function ktGroundCol(x, z, C, i) {
 }
 function ktLook() { scene.fog.near = 90; scene.fog.far = 520; scene.background.setHex(0xbfd0dc); sun.intensity = 1.05; ambL.intensity = 0.85; }
 function buildKt() {
+  KT._paths = null;
   ground.visible = false; sky.visible = false; for (const m of mountains) m.visible = false;
   TERR.fn = ktH; TERR.move = null;
   const N = LITE ? 80 : 140, geo = new THREE.PlaneGeometry(820, 820, N, N); geo.rotateX(-Math.PI / 2);
@@ -6403,6 +6406,7 @@ function ktClear() {
   if (KT.pal && KT.pal.g && KT.pal.g.parent) KT.pal.g.parent.remove(KT.pal.g);
   if (KT.flagG && KT.flagG.parent) KT.flagG.parent.remove(KT.flagG);
   const hud = $('ktHud'); if (hud) hud.style.display = 'none';
+  { const km = $('kkMap'); if (km) km.style.display = 'none'; }
   for (const id of ['hpbox', 'stats', 'wavebox']) { const e = $(id); if (e) e.style.visibility = ''; }
   KT.bases = []; KT.pal = null; KT.flagG = null; KT.misaki = null; KT.gen = null; KT.ph = ''; KT.pt = 0;
 }
@@ -6430,7 +6434,7 @@ function ktWhiteFlag() {
 function ktSetFlag(B, team) {
   B.team = team;
   const f = B.flag && B.flag.userData && B.flag.userData.sail;
-  if (f) f.material = team === 'blue' ? HG.flagM.b : HG.flagM.o;
+  if (f) { f.visible = team !== 'none'; if (team !== 'none') f.material = team === 'blue' ? HG.flagM.b : HG.flagM.o; }
   const d = B.flag && B.flag.userData && B.flag.userData.dot;
   const d2 = B.flag && B.flag.userData && B.flag.userData.dot2;
   if (d) d.visible = team === 'blue';
@@ -6646,6 +6650,7 @@ function ktUnit(name, team, x, z, n, mix, opt) {
   return U;
 }
 function ktStart() {
+  if (KT.kk) return kkStart();
   KT.on = true; HG.on = true; hgReset(); hgLook(); ktLook(); ktClear();
   HG.cap = 4200; CFG.maxBodies = Math.max(CFG.maxBodies || 0, 5000);
   HG.lkB = hgLooks('blue'); HG.lkO = hgLooks('orange'); HG.W = hgWeapons(HG.cap, 80);
@@ -6713,6 +6718,7 @@ function ktStart() {
   if (TEST) window.__kt = { KT, hg: HG, step: (n, dt) => { const d = dt || 0.1; for (let i = 0; i < n; i++) { time += d; if (typeof hgUpdate === 'function') hgUpdate(d); if (typeof updatePlayer === 'function') updatePlayer(d); if (typeof updateEnemies === 'function') updateEnemies(d); if (typeof ktPost === 'function') ktPost(d); if (typeof updateTags === 'function') updateTags(); } } };
 }
 function ktOpen(dt) {
+  if (KT.kk) return kkOpen(dt);
   if (KT.ph === 'battle' || KT.ph === 'done') return;
   KT.pt += dt;
   const e = KT.misaki, dest = (KT.bases || []).find(B => B.id === 'chq');
@@ -6978,7 +6984,7 @@ function ktSitTick() {
   }
 }
 function ktOwnMedical(team) { return (KT.bases || []).filter(B => B.team === team && (B.kind === 'medical' || B.hq)).length; }
-function ktMed(team, x, z) { let b = null, bd = 1e9; for (const B of KT.bases || []) { if (B.team !== team || !(B.kind === 'medical' || B.kind === 'both' || B.hq)) continue; const d = Math.hypot(B.x - x, B.z - z); if (d < bd) { bd = d; b = B; } } return b; }
+function ktMed(team, x, z) { let b = null, bd = 1e9; for (const B of KT.bases || []) { if (B.team !== team || !(B.kind === 'medical' || B.kind === 'both' || B.hq || (KT.kk && B.kind === 'supply'))) continue; const d = Math.hypot(B.x - x, B.z - z); if (d < bd) { bd = d; b = B; } } return b; }
 function ktSup(team, x, z) { let b = null, bd = 1e9; for (const B of KT.bases || []) { if (B.team !== team || !(B.kind === 'supply' || B.kind === 'both' || B.hq)) continue; const d = Math.hypot(B.x - x, B.z - z); if (d < bd) { bd = d; b = B; } } return b; }
 function ktField(U) { return U && U.st !== 'gone' && U.role !== 'gar' && U.role !== 'hq' && U.role !== 'det'; }
 function ktFoe(U, R) { const foes = U.team === 'blue' ? HG.UO : HG.UB; let F = null, fd = R; for (const V of foes) { if (V.st === 'gone' || !(V.up > 0)) continue; const d = Math.hypot(V.x - U.x, V.z - U.z); if (d < fd) { fd = d; F = V; } } return F; }
@@ -7085,7 +7091,7 @@ function ktUnits(dt) {
     { const tF = U.aim || F; if (tF && U.st !== 'march' && !((U.role === 'hq' || U.role === 'gar') && U.st !== 'fight')) { const d = Math.hypot(tF.x - U.x, tF.z - U.z) || 1, wx = (tF.x - U.x) / d, wz = (tF.z - U.z) / d, cr = U.fx * wz - U.fz * wx, dot = U.fx * wx + U.fz * wz, ang = Math.atan2(cr, dot), mx = 0.28 * dt, r = clamp(ang, -mx, mx), c = Math.cos(r), s = Math.sin(r); const nfx = U.fx * c - U.fz * s, nfz = U.fx * s + U.fz * c, hh = U.fm === 'hou' ? 0 : Math.ceil(up / Math.max(1, U.cols || 12)) * HG_GAPZ / 2; U.x += (nfx - U.fx) * hh; U.z += (nfz - U.fz) * hh; U.tx += (nfx - U.fx) * hh; U.tz += (nfz - U.fz) * hh; U.fx = nfx; U.fz = nfz; }
       else { const dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz); if (d > 2) { const k = Math.min(1, dt * 0.6); U.fx += (dx / d - U.fx) * k; U.fz += (dz / d - U.fz) * k; const l = Math.hypot(U.fx, U.fz) || 1; U.fx /= l; U.fz /= l; } } }
     if ((U.cohT = (U.cohT || 0) - dt) <= 0) { U.cohT = 1; let sd = 0, sn = 0; for (let i = 0; i < U.mem.length && sn < 30; i += Math.max(1, (U.mem.length / 30) | 0)) { const o = U.mem[i]; if (!o.alive || o.real || o.ktW) continue; const sl = hgSlot(U, o.slot); sd += Math.hypot(sl[0] - o.x, sl[1] - o.z); sn++; } const av = sn ? sd / sn : 0; U.coh = av; const tk = chUnit(U).tight; U.lagK = av > 6 * tk ? 0.3 : av > 3.5 * tk ? 0.65 : 1; }   // 列が崩れていたら、隊の先頭は歩みをゆるめて揃うのを待つ
-    { const lk = U.lagK || 1, mFM = FM.sp * (U.kind === 'det' ? 1.5 : 1), dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz), sp = (U.st === 'march' ? 2.15 * mFM * lk : U.st === 'fight' ? ((U.fd || 0) > 4 ? 0.9 : 0.25) : U.st === 'support' ? 1.3 * lk : U.st === 'adv' ? 1.45 * FM.sp * lk : 0.9) * (U.st === 'march' || U.st === 'adv' ? chUnit(U).spd : 1); if (d > 0.3) { const s = Math.min(d, sp * dt); U.x = clamp(U.x + dx / d * s, -300, 300); U.z = clamp(U.z + dz / d * s, -300, 300); } }
+    { const lk = U.lagK || 1, mFM = FM.sp * (U.kind === 'det' ? 1.5 : 1), dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz), sp = (U.st === 'march' ? 2.15 * mFM * lk : U.st === 'fight' ? ((U.fd || 0) > 4 ? 0.9 : 0.25) : U.st === 'support' ? 1.3 * lk : U.st === 'adv' ? 1.45 * FM.sp * lk : 0.9) * (U.st === 'march' || U.st === 'adv' ? chUnit(U).spd : 1); if (d > 0.3) { const s = Math.min(d, sp * dt); const lx = KT.kk ? 340 : 300, lz = KT.kk ? 660 : 300; U.x = clamp(U.x + dx / d * s, -lx, lx); U.z = clamp(U.z + dz / d * s, -lz, lz); } }
     if ((U.rotT = (U.rotT == null ? 6 : U.rotT) - dt) <= 0 || Math.abs((U._slN || 0) - up) > Math.max(4, up * 0.06)) { U.rotT = U.st === 'fight' ? 22 : 30; U._slN = up; ktSlotAll(U); }   // 列の入れ替えはたまにだけ（毎回並べ直すと全員が歩き回って塊になる）
     if (U.vol && (U.volT = (U.volT == null ? 5 : U.volT) - dt) <= 0) { U.volT = 8; if (U.st !== 'march' && (U.aim || (F && Math.hypot(F.x - U.x, F.z - U.z) < 120))) { for (const o of U.mem) if (o.alive && o.arch && !o.real && !o.ktW) o.cd = rand(0, 0.6); if (U.reg) { hgGong(U); if (Math.random() < 0.4) hgMobZh(U.x, U.z, HG_ZHM.reg); } } }
     if (U.reg && U.st === 'march' && (U.drT = (U.drT || 0) - dt) <= 0) { U.drT = 0.85; hgGong(U, true); }
@@ -7118,7 +7124,8 @@ function ktNeedHelp(B) {
   return (n0 > 0 && up < n0 * 0.5) || (up < 22 && foe > 3) || up < 16;   // 守りが半分を切ったら援軍を呼ぶ
 }
 function ktTgtBase(U, how) {
-  const foe = (KT.bases || []).filter(B => B.team !== U.team);
+  let foe = (KT.bases || []).filter(B => B.team !== U.team);
+  if (KT.kk && U.team === 'orange') { foe = foe.filter(B => { const d = Math.hypot(B.x - U.hx0, B.z - U.hz0); return B.hq ? d < 120 : d < 260; }); if (!foe.length) { if (Math.hypot(U.x - U.hx0, U.z - U.hz0) > 25 && !(U.ord && U.ord.home)) ktOrder(U, 'go', U.hx0, U.hz0, { home: 1 }); return null; } }
   const nonHq = foe.filter(B => !B.hq), mine = HG.cnt ? (U.team === 'blue' ? HG.cnt.b : HG.cnt.o) : 1, theirs = HG.cnt ? (U.team === 'blue' ? HG.cnt.o : HG.cnt.b) : 1;
   const L = nonHq.length <= 3 || mine > theirs * 1.6 ? foe : nonHq; if (!L.length) return null;
   const sc = B => { const pr = ktPres(B), df = U.team === 'blue' ? pr.o : pr.b, d = Math.hypot(B.x - U.x, B.z - U.z); return how === 'weak' ? df * 3 + d * 0.25 : d + df * 0.6; };
@@ -7242,6 +7249,7 @@ function ktSquadTable(t, L0) {
   return '<div>' + tm + '<table>' + ktSquadRows(t, L0).map(r => `<tr><td>${r.name}</td><td>${r.up}/${r.n0}名</td><td>${r.st}</td><td>${r.lead ? r.lead : ''}${r.subs ? '<br><small>' + r.subs + '</small>' : ''}</td></tr>`).join('') + '</table></div>';
 }
 function ktBasesTick(dt) {
+  if (KT.kk) return kkBasesTick(dt);
   for (const B of KT.bases || []) {
     const pr = ktPres(B);
     const def = B.team === 'blue' ? pr.b : pr.o, atk = B.team === 'blue' ? pr.o : pr.b;
@@ -7287,13 +7295,13 @@ function ktHudTick() {
   for (const id of ['hpbox', 'stats', 'wavebox']) { const e = $(id); if (e && e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; }   // 拠点の野は一枚の表だけ（古い体力・撃破数・時計は出さない）
   { const st = $('subtitle'); document.documentElement.classList.toggle('ktsub', !!(st && +getComputedStyle(st).opacity > 0.05)); }   // 台詞の字幕が出ている間は、狙った兵の札を隠す（重ならない）
   const hp = Math.max(0, Math.round(player.hp)), hpc = hp > 50 ? '#9fe0a0' : hp > 25 ? '#ffd27a' : '#ff8a7a';
-  const html = `<b>拠点争奪の野</b>${ph}　殿の体力 <b style="color:${hpc}">${hp}</b>　撃破 ${player.kills || 0}<br>拠点 日本 <b>${bc.b}</b>　／　中国 <b>${bc.o}</b><br>兵 日本 ${c.b}（${c.capB || 0}隊）　／　中国 ${c.o}（${c.capO || 0}隊）`;
+  const html = `<b>${KT.kk ? '九重谷' : '拠点争奪の野'}</b>${ph}　殿の体力 <b style="color:${hpc}">${hp}</b>　撃破 ${player.kills || 0}<br>拠点 日本 <b>${bc.b}</b>　／　中国 <b>${bc.o}</b><br>兵 日本 ${c.b}（${c.capB || 0}隊）　／　中国 ${c.o}（${c.capO || 0}隊）`;
   if (el._h !== html) { el._h = html; el.innerHTML = html; }
   el.style.display = 'block';
 }
 function ktPost(dt) {
   if (!KT.on || state !== 'play') return;
-  ktOpen(dt); ktTickPal(dt);
+  ktOpen(dt); ktTickPal(dt); if (KT.kk) kkPost(dt);
   // 使者の後をついていっても、敵の本陣の盾の列には入らない（開幕のあいだ、やわらかく押し戻す）
   if (KT.ph === 'walk' || KT.ph === 'talk' || KT.ph === 'volley' || KT.ph === 'rush') {
     const lim = 112, p = player.pos;
@@ -7307,7 +7315,7 @@ function ktUpdate(dt) {
   ktMurmur(dt);
   if (KT.ph === 'battle' && !KT.done) {
     KT.battleT += dt;
-    ktBrain(dt); ktUnits(dt); ktWounded(dt); ktBasesTick(dt);
+    ktBrain(dt); ktUnits(dt); ktWounded(dt); ktBasesTick(dt); if (KT.kk) kkTick(dt);
   } else if (KT.ph === 'rush') ktUnits(dt);
   else for (const U of HG.UB.concat(HG.UO)) { let up = 0; for (const o of U.mem) if (o.alive) up++; U.up = up; }
   if (KT.misaki && isUp(KT.misaki) && KT.ph !== 'volley' && KT.ph !== 'rush' && KT.ph !== 'battle') { KT.misaki.hp = KT.misaki.hpMax; KT.misaki.quietDeath = true; }
@@ -7331,6 +7339,327 @@ function ktUpdate(dt) {
     if (Math.abs((p.y || 0) - y) > 2.5) p.y = y;
     KT.misaki.baseY = y; KT.misaki._ktDownY = 1;
   }
+}
+
+// ==== 九重谷（kokonoe）：海から上陸し、谷を奪った中国軍から拠点九つを取り返す。拠点争奪の野（KT）の仕組みをそのまま使い、KT.kk で地図・地形・拠点の落ち方・埋伏の毒を差し替える ====
+//   拠点: [x からのずれ（谷の中心線から）, z, 陣営, 種類, 本陣, id, 名前, 番号]
+const KK_CAMPS0 = [
+  [0, -560, 'blue', 'both', 1, 'jhq', '日本 本陣（上陸地）', 0],
+  [-35, -430, 'orange', 'supply', 0, 'k1', '浜の拠点', 1], [50, -305, 'orange', 'medical', 0, 'k2', '漁村の拠点', 2], [-25, -165, 'orange', 'supply', 0, 'k3', '渡しの拠点', 3],
+  [60, -40, 'orange', 'medical', 0, 'k4', '林の拠点 東', 4], [-70, 30, 'orange', 'supply', 0, 'k5', '林の拠点 西', 5], [0, 160, 'orange', 'both', 0, 'k6', '峠の関所', 6],
+  [-60, 290, 'orange', 'medical', 0, 'k7', '城下町の拠点 西', 7], [65, 330, 'orange', 'supply', 0, 'k8', '城下町の拠点 東', 8], [0, 470, 'orange', 'both', 1, 'k9', '山城（中国軍 本陣）', 9]
+];
+const KKV = { Z0: -720, Z1: 720, DZ: 5, cxT: null, hwT: null, flT: null };
+const KK_NUM = ['', '第一', '第二', '第三', '第四', '第五', '第六', '第七', '第八', '第九'];
+const KK_LN = {
+  brief: '殿、拠点は九つ。谷の奥の城まで、順に落としてまいります。……会議と同じです、遅れないでください',
+  kiri: '中国軍の中に、こちらの者を何人か紛れ込ませてあります',
+  king: '無理するなよ。……いや、勝てばどっちでもいいよ',
+  reika: '見てなさい、あの拠点は私が一番に落とすわ',
+  fumi1: '第一拠点、陥落です。記録しておきますね。……的も拠点も、私は外しませんけど',
+  hayase: 'あっ、あのっ、補給の荷、全部まとめました！　す、澄お姉さま、これで足りますか！？',
+  omiya: 'はいっ、殿！　東の拠点が押されてます、すぐ行きます！',
+  omiya2: '持ち場を離れない！　勤務中です！',
+  ojou: 'あら……兵長が討たれましたのね。では、わたくしの隊から人を出しますわ',
+  shizuka: '……ここは私が持ちます。下がって、立て直して',
+  lost: '拠点が落ちました。取り返すのよ。',
+  revK: '殿、仕込みが動きました',
+  revM: '本で読んだ計略を、自分でやる日が来るとは思いませんでした。……旗、揚げ直します！',
+  revF: '……記録しておきます。味方にも内緒だったんですね',
+  revO: 'よく耐えましたね！',
+  m0: '殿、気づかずにいてくださって助かりました',
+  m1: '……仕方ありません。それが計略ですから。殿のせいではありません',
+  k1: '……そうか。すまなかった',
+  m2: '……名前は、全員覚えています。後で、ちゃんと弔わせてください',
+  s2: '殿、仕込みのことは誰にも知らされていませんでした。……ですから、ご自分を責めすぎないでください',
+  win: '敵の本陣を、落としました。谷は、取り返しました。',
+  loseHq: '本陣が…落ちました。'
+};
+const KK_MOB = { hold: '旗を守れ！　ここは通さない！', chief: '兵長が……！　旗を降ろして、退きます！', take: '拠点、取りました！', rest: 'ここで少し休めます、手当てを！' };
+const KK_ZH = { chief: ['兵长倒了！降旗，撤退！', '兵長が倒れた！旗を降ろせ、退け！'], take: ['营地是我们的了！', '拠点は我々のものだ！'] };
+function kkFumiLine(n) { return KK_NUM[n] + '拠点、取り返しました'; }
+function kkLerpT(P, z) { if (z <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i], u = (z - a[0]) / (b[0] - a[0]), s = u * u * (3 - 2 * u); return a[1] + (b[1] - a[1]) * s; } return P[P.length - 1][1]; }
+function kkTables() {
+  if (KKV.cxT) return;
+  const N = Math.round((KKV.Z1 - KKV.Z0) / KKV.DZ) + 1; KKV.cxT = new Float32Array(N); KKV.hwT = new Float32Array(N); KKV.flT = new Float32Array(N);
+  const HW = [[-720, 330], [-450, 250], [-300, 215], [-170, 195], [-40, 175], [60, 165], [115, 85], [165, 62], [215, 105], [300, 195], [400, 185], [470, 150], [720, 150]];
+  const FL = [[-720, -4], [-600, -1.6], [-560, 0.3], [-450, 0.9], [-300, 1.6], [-170, 1.1], [-40, 3], [60, 5.5], [160, 10], [230, 9], [330, 9.5], [420, 13], [720, 15]];
+  for (let i = 0; i < N; i++) { const z = KKV.Z0 + i * KKV.DZ; KKV.cxT[i] = 22 * Math.sin(z * 0.0042) + 10 * Math.sin(z * 0.011 + 1); KKV.hwT[i] = kkLerpT(HW, z); KKV.flT[i] = kkLerpT(FL, z); }
+}
+function kkTab(T, z) { const f = (Math.max(KKV.Z0, Math.min(KKV.Z1, z)) - KKV.Z0) / KKV.DZ, i = Math.min(T.length - 2, f | 0), u = f - i; return T[i] + (T[i + 1] - T[i]) * u; }
+function kkCx(z) { kkTables(); return kkTab(KKV.cxT, z); }
+function kkHw(z) { kkTables(); return kkTab(KKV.hwT, z); }
+function kkRiverZ(x) { return -215 + 9 * Math.sin(x * 0.021); }
+function kkH(x, z) {
+  kkTables();
+  const cx = kkTab(KKV.cxT, z), hw = kkTab(KKV.hwT, z); let h = kkTab(KKV.flT, z);
+  h += 0.7 * Math.sin(x * 0.031 + z * 0.019) + 0.45 * Math.cos(z * 0.043 - x * 0.021);
+  { const cz = 525, ccx = kkTab(KKV.cxT, cz), r = Math.hypot(x - ccx, (z - cz) * 0.9); if (r < 75) { const u = 1 - r / 75; h += 9 * u * u * (3 - 2 * u); } }   // 山城の丘
+  { const dr = Math.abs(z - kkRiverZ(x)); if (dr < 10) { const u = 1 - dr / 10; h -= 1.9 * u * u; } }   // 川（渡しは浅い）
+  if (z > 585) { const e = z - 585; h += 46 * (1 - Math.exp(-e / 40)) + 0.08 * e; }   // 谷の奥は山で閉じる
+  const d = Math.abs(x - cx) - hw; if (d > 0) h += 46 * (1 - Math.exp(-d / 42)) + 0.08 * d + Math.min(1, d / 30) * (4.5 * Math.sin(x * 0.033) * Math.cos(z * 0.021) + 3 * Math.sin(z * 0.06 + x * 0.01));
+  return h;
+}
+function kkCamps() { if (KKV._camps) return KKV._camps; return (KKV._camps = KK_CAMPS0.map(c => [kkCx(c[1]) + c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])); }
+function ktCampL() { return (typeof KT !== 'undefined' && KT.kk) ? kkCamps() : KT_CAMPS; }
+function kkSm(a, b, x) { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }
+function kkGroundCol(x, z, C, i) {
+  const h = kkH(x, z), cx = kkCx(z), d = Math.abs(x - cx) - kkHw(z);
+  const n1 = Math.sin(x * 0.011 + z * 0.008), n2 = Math.sin(x * 0.027 - z * 0.022 + 1.7), n3 = Math.sin(x * 0.07 + z * 0.055), hh = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, rnd = hh - Math.floor(hh);
+  const mix = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
+  const SAND = [0.80, 0.73, 0.55], WET = [0.58, 0.53, 0.42], GRASS = [0.40, 0.49, 0.24], VIL = [0.46, 0.48, 0.28], GRAV = [0.56, 0.54, 0.48], FOR = [0.22, 0.33, 0.15], PASS = [0.47, 0.42, 0.33], TOWN = [0.57, 0.50, 0.36], CAS = [0.34, 0.45, 0.22], ROCK = [0.44, 0.42, 0.38], MFOR = [0.20, 0.29, 0.15];
+  let c = z < -585 ? WET : SAND;
+  c = mix(c, VIL, kkSm(-480, -400, z)); c = mix(c, GRASS, kkSm(-250, -215, z) * (1 - kkSm(-150, -110, z)) + kkSm(-150, -110, z));
+  c = mix(c, FOR, kkSm(-130, -90, z)); c = mix(c, PASS, kkSm(85, 120, z)); c = mix(c, TOWN, kkSm(220, 250, z)); c = mix(c, CAS, kkSm(395, 430, z));
+  { const dr = Math.abs(z - kkRiverZ(x)); if (dr < 22) c = mix(c, GRAV, 0.75 * (1 - dr / 22)); }
+  if (d > 0) { const rk = Math.max(kkSm(70, 110, z) * (1 - kkSm(230, 260, z)), kkSm(30, 70, h - 10)); c = mix(c, mix(MFOR, ROCK, rk), kkSm(0, 14, d)); }
+  const g = 0.10 * n1 + 0.07 * n2 + 0.05 * n3 + 0.06 * (rnd - 0.5);
+  let r = c[0] * (1 + g), gv = c[1] * (1 + g * 0.9), b = c[2] * (1 + g * 0.7);
+  const dirt = d > 0 ? 0 : ktDirtAmt(x, z);
+  if (dirt > 0) { const dr = 0.52 + 0.04 * n3, dg = 0.42 + 0.03 * n2, db = 0.27 + 0.02 * n1; r += (dr - r) * dirt; gv += (dg - gv) * dirt; b += (db - b) * dirt; }
+  C[i] = r; C[i + 1] = gv; C[i + 2] = b;
+}
+function kkInst(geo, mat, list, colors) {
+  const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), dum = new THREE.Object3D(), col = new THREE.Color();
+  list.forEach((t, i) => { dum.position.set(t[0], t[1], t[2]); dum.rotation.set(0, t[3] || 0, 0); dum.scale.set(t[4], t[5], t[6]); dum.updateMatrix(); im.setMatrixAt(i, dum.matrix); if (colors) im.setColorAt(i, col.setHex(colors[i])); });
+  im.count = list.length; im.castShadow = false; im.receiveShadow = false; stageRoot.add(im); return im;
+}
+function kkBuild() {
+  ground.visible = false; sky.visible = false; for (const m of mountains) m.visible = false;
+  TERR.fn = ktH; TERR.move = null; KT._paths = null; KKV._camps = null; kkTables();
+  if (!HG.flagM) HG.flagM = { b: new THREE.MeshLambertMaterial({ color: 0xf2efe6, side: THREE.DoubleSide }), o: new THREE.MeshLambertMaterial({ color: 0xb8362e, side: THREE.DoubleSide }), mk: new THREE.MeshLambertMaterial({ color: 0xc8402e, side: THREE.DoubleSide }), pole: sgkMat(0x5a4a36) };
+  const NX = LITE ? 70 : 120, NZ = LITE ? 140 : 240, geo = new THREE.PlaneGeometry(720, 1440, NX, NZ); geo.rotateX(-Math.PI / 2);
+  const P = geo.attributes.position, C = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, kkH(x, z)); kkGroundCol(x, z, C, i * 3); }
+  geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  const gm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: ktGrassTex(), vertexColors: true })); gm.receiveShadow = true; stageRoot.add(gm); KT.ground = gm;
+  let sd = 29; const R = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  // 海（上陸した浜の南）と川
+  { const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 600), new THREE.MeshLambertMaterial({ color: 0x3f7590, transparent: true, opacity: 0.93 })); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.45, -890); stageRoot.add(sea);
+    const g = new THREE.PlaneGeometry(720, 17, 72, 1); g.rotateX(-Math.PI / 2); const Q = g.attributes.position; for (let i = 0; i < Q.count; i++) Q.setZ(i, Q.getZ(i) + kkRiverZ(Q.getX(i)));
+    const riv = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4f8296, transparent: true, opacity: 0.88 })); riv.position.y = kkTab(KKV.flT, -215) - 0.75; stageRoot.add(riv); }
+  const camps = kkCamps(), nearCamp = (x, z, r) => camps.some(c => Math.hypot(c[0] - x, c[1] - z) < r), nearPath = (x, z, w) => ktPaths().some(p => ktSegD(x, z, p[0], p[1], p[2], p[3]) < w);
+  // 木：林（谷底）と山肌
+  const trees = [], tcol = [];
+  for (let k = 0; k < (LITE ? 900 : 1700); k++) {
+    const z = -470 + R() * 1150, cx = kkCx(z), hw = kkHw(z), forest = z > -120 && z < 95;
+    let x; if (forest && R() < 0.55) x = cx + (R() * 2 - 1) * hw; else x = cx + (R() < 0.5 ? -1 : 1) * (hw + 4 + R() * 110);
+    const d = Math.abs(x - cx) - hw, h = kkH(x, z); if (h > 62 || (d > 0 && z > 95 && z < 230 && R() < 0.7)) continue;
+    if (d < 0 && (nearCamp(x, z, 26) || nearPath(x, z, 9))) continue;
+    if (d < 0 && !forest && R() < 0.85) continue;
+    const s = 0.8 + R() * 0.7; trees.push([x, h, z, R() * 6, s, s, s]); tcol.push([0x2f4a26, 0x3a5a2c, 0x26401f, 0x445f30][(R() * 4) | 0]);
+  }
+  kkInst(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 5).translate(0, 1.1, 0), sgkMat(0x4a3826), trees);
+  kkInst(new THREE.ConeGeometry(2.1, 6.5, 7).translate(0, 5.1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), trees, tcol);
+  // 峠の岩
+  { const rk = []; for (let k = 0; k < 170; k++) { const z = 80 + R() * 170, cx = kkCx(z), hw = kkHw(z), x = cx + (R() * 2 - 1) * (hw + 30); if (Math.abs(x - cx) < hw && (nearCamp(x, z, 24) || nearPath(x, z, 8))) continue; const s = 0.6 + R() * 2.4; rk.push([x, kkH(x, z) - 0.3, z, R() * 6, s * 1.3, s * 0.8, s]); } kkInst(new THREE.DodecahedronGeometry(1, 0), sgkMat(0x7a766c), rk); }
+  // 家：漁村・城下町（壁と屋根）
+  const walls = [], roofs = [], wc = [], rc = [];
+  const house = (x, z, w, d, h, rot, roof) => { if (nearPath(x, z, 5.5) || nearCamp(x, z, 20)) return; const y = kkH(x, z) - 0.2; walls.push([x, y + h / 2, z, rot, w, h, d]); wc.push([0xd9cdb4, 0xc7b38f, 0xe2d8c4][(R() * 3) | 0]); roofs.push([x, y + h, z, rot, w * 0.62, 1.6, d * 1.12]); rc.push(roof || [0x3c3a3a, 0x5a4a3a, 0x6b5a40][(R() * 3) | 0]); };
+  for (let k = 0; k < 18; k++) { const z = -350 + R() * 95, x = kkCx(z) + 55 + (R() * 2 - 1) * 70; house(x, z, 4 + R() * 2, 5 + R() * 2, 2.6, R() * 0.6 - 0.3, [0x7a6a48, 0x6e5e3e][k % 2]); }   // 漁村：茅葺き色
+  for (let r = 0; r < 6; r++) for (let j = 0; j < 9; j++) { const z = 245 + r * 24 + (R() - 0.5) * 3, cx = kkCx(z), x = cx - 120 + j * 30 + (R() - 0.5) * 4; if (Math.abs(x - cx) > kkHw(z) - 10) continue; house(x, z, 6 + R() * 2, 7, 3.2 + R(), (R() - 0.5) * 0.1); }   // 城下町：通りに沿って
+  kkInst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), walls, wc);
+  kkInst(new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 1, 1).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), roofs, rc);
+  // 舟：浜と漁村の岸
+  { const bt = []; for (let k = 0; k < 14; k++) { const x = kkCx(-590) - 90 + k * 13 + R() * 4, z = -600 - R() * 25; bt.push([x, -0.25, z, 0.2 + R() * 0.4, 2.2, 0.8, 8]); } kkInst(new THREE.BoxGeometry(1, 1, 1), sgkMat(0x5b4430), bt); }
+  // 関所：谷を塞ぐ板塀と門（中央は開いている）
+  { const zg = 128, cx = kkCx(zg), hw = kkHw(zg), y = kkH(cx, zg), pc = []; const wood = sgkMat(0x5e4a33), roof = sgkMat(0x333030);
+    for (const s of [-1, 1]) { for (let x = 12; x < hw + 8; x += 6) { const px = cx + s * (x + 3); pc.push([px, kkH(px, zg) + 1.4, zg, 0, 6.2, 2.8, 0.5]); }
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.5, 1.1), wood); post.position.set(cx + s * 9, y + 3.25, zg); stageRoot.add(post);
+      const tw = new THREE.Mesh(new THREE.BoxGeometry(5, 7, 5), sgkMat(0xd8ccb0)); tw.position.set(cx + s * 15, kkH(cx + s * 15, zg) + 3.5, zg); stageRoot.add(tw);
+      const tr = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.4, 4), roof); tr.rotation.y = Math.PI / 4; tr.position.set(cx + s * 15, kkH(cx + s * 15, zg) + 8.2, zg); stageRoot.add(tr); }
+    kkInst(new THREE.BoxGeometry(1, 1, 1), wood, pc);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(21, 1, 1.6), wood); beam.position.set(cx, y + 6.3, zg); stageRoot.add(beam);
+    const rf = new THREE.Mesh(new THREE.BoxGeometry(23, 0.5, 3.6), roof); rf.position.set(cx, y + 7.0, zg); stageRoot.add(rf); }
+  // 山城：石垣・白壁・三重の天守
+  { const cz = 535, cx = kkCx(cz), y = kkH(cx, cz), stone = sgkMat(0x8a8478), white = sgkMat(0xe9e4d8), roof = sgkMat(0x2f3236);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(19, 25, 8, 4, 1), stone); base.rotation.y = Math.PI / 4; base.position.set(cx, y + 3, cz); stageRoot.add(base);
+    let by = y + 7; [[22, 6, 26], [16, 5, 20], [11, 4.5, 14]].forEach(([w, h, rw]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.8), white); b.position.set(cx, by + h / 2, cz); stageRoot.add(b); const r = new THREE.Mesh(new THREE.ConeGeometry(rw * 0.75, 3, 4), roof); r.rotation.y = Math.PI / 4; r.scale.z = 0.8; r.position.set(cx, by + h + 1.2, cz); stageRoot.add(r); by += h + 1.4; });
+    const wl = []; for (let a = 0; a < 28; a++) { const t = a / 28 * Math.PI * 2; if (Math.abs(t - Math.PI * 1.5) < 0.35) continue; const px = cx + Math.cos(t) * 44, pz = cz + Math.sin(t) * 38; wl.push([px, kkH(px, pz) + 1.6, pz, -t + Math.PI / 2, 10.5, 3.2, 1.4]); } kkInst(new THREE.BoxGeometry(1, 1, 1), white, wl); }
+  // 拠点の柵（四角い木柵、前後に口）
+  { const st = []; for (const c of camps) { const r = c[4] ? 22 : 17; for (let k = -r; k <= r; k += 1.25) for (const [px, pz, side] of [[c[0] + k, c[1] - r, 0], [c[0] + k, c[1] + r, 0], [c[0] - r, c[1] + k, 1], [c[0] + r, c[1] + k, 1]]) { if (!side && Math.abs(k) < 4.5) continue; st.push([px, kkH(px, pz) + 1.1, pz, 0, 0.16, 2.2, 0.16]); } }
+    kkInst(new THREE.CylinderGeometry(1, 1, 1, 5), sgkMat(0x6b5236), st); }
+  // 遠くの山
+  { const pk = [sgkMat(0x55684e), sgkMat(0x627356), sgkMat(0x6f7d66)]; for (let i = 0; i < 26; i++) { const z = -650 + i * 52, s = i % 2 ? 1 : -1, x = kkCx(z) + s * (kkHw(z) + 140 + R() * 40), m = new THREE.Mesh(new THREE.ConeGeometry(70 + R() * 50, 70 + R() * 50, 9), pk[i % 3]); m.position.set(x, kkH(x, z) - 15, z); stageRoot.add(m); } }
+}
+function kkLook() { scene.fog.near = 120; scene.fog.far = 640; scene.background.setHex(0xc4d4de); sun.intensity = 1.1; ambL.intensity = 0.85; }
+// ---- 九重谷：開始・部隊 ----
+function kkB(id) { return (KT.bases || []).find(B => B.id === id); }
+function kkChief(G) { if (!G || G.st === 'gone') return null; const A = G.mem.filter(o => o.alive && !o.named && !o.ktW); if (!A.length) return null; const o = A.find(q => !q.arch && q.w !== 'shield') || A[0]; o.kkCh = true; G.chief = o; return o; }
+function kkGarUnit(B, team, n, mix, extra) {
+  const G = ktUnit(B.label + ' 守備', team, B.x, B.z, n, mix, Object.assign({ role: 'gar', kind: 'gar', reg: team === 'orange' }, extra || {}));
+  G.base = B; B.gar = G; G.st = 'hold'; G.tx = B.x; G.tz = B.z; G.fm = 'hou'; hgSlotAll(G); kkChief(G); return G;
+}
+function kkStart() {
+  KT.on = true; HG.on = true; hgReset(); hgLook(); kkLook(); ktClear();
+  HG.cap = 5800; CFG.maxBodies = Math.max(CFG.maxBodies || 0, 6500);
+  HG.lkB = hgLooks('blue'); HG.lkO = hgLooks('orange'); HG.W = hgWeapons(HG.cap, 80);
+  KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0; KT.murK = 0; KT.murRev = false; KT.mur = null; KT.kkSaid = {}; KT.kkLog = []; KT.capN = 0;
+  for (const C of kkCamps()) { const B = ktMkCamp(C[0], C[1], C[2], C[3], !!C[4], C[5], C[6]); B.num = C[7]; B.r = C[4] ? 20 : 16; if (B.flag) B.flag.scale.setScalar(1.5); }
+  const mixBal = { sh: 0.22, sp: 0.43, ng: 0.15, bow: 0.20 }, mixBow = { sh: 0.10, sp: 0.20, ng: 0.25, bow: 0.45 }, mixFast = { sh: 0.14, sp: 0.42, ng: 0.18, bow: 0.26 };
+  const mixCnSp = { sh: 0.35, sp: 0.45, ng: 0.05, xb: 0.15 }, mixCnXb = { sh: 0.18, sp: 0.28, ng: 0.10, xb: 0.44 }, mixCnFa = { sh: 0.15, sp: 0.40, ng: 0.18, xb: 0.27 };
+  const J = kkB('jhq'), jx = J.x, jz = J.z, at = (dx, z) => [kkCx(z) + dx, z];
+  // 日本 約2200（上陸した浜）
+  const hq = ktUnit('本陣', 'blue', jx, jz, 380, mixBal, { role: 'hq', goT: 1e9 });
+  hq.lk = 'sumi'; hq.lead = ktMk('sumi', hq, 0, 4);
+  hq.names = [ktMk('sanjo', hq, 0, 0), ktMk('kujo', hq, 6, 2), ktMk('sysop', hq, -6, 2), ktMk('hiyori', hq, 4, 8), ktMk('flute', hq, -4, 6)].filter(Boolean);
+  const pal = ktPalanquin(jx + 2, jz); KT.pal = pal; hgPalStaff(hq, pal);
+  const mk = (name, dx, z, n, mix, opt, lk, names) => { const p = at(dx, z), U = ktUnit(name, 'blue', p[0], p[1], n, mix, opt); U.lk = lk; U.lead = ktMk(lk, U, 0, -10); U.names = names.map((k, i) => ktMk(k, U, i ? -4 : 4, -8)).filter(Boolean); return U; };
+  mk('西園寺隊', -70, -515, 330, { sh: 0.20, sp: 0.38, ng: 0.22, bow: 0.20 }, { role: 'sai', generous: 1 }, 'ojou', ['shinobu', 'chikage']);
+  mk('大宮隊', 70, -515, 280, mixFast, { role: 'cap', sp: 1.35 }, 'omiya', ['akari']);
+  mk('綾瀬隊', -25, -505, 310, mixBow, { role: 'bow', vol: true }, 'fumi', []);
+  mk('早瀬隊', 25, -505, 300, mixBal, { role: 'mid' }, 'sec2', ['reika']);
+  mk('広瀬隊', -50, -540, 300, mixBal, { role: 'caut', cautious: 1 }, 'hirose', ['shizuka']);
+  mk('宮下隊', 50, -540, 300, mixBal, { role: 'mid' }, 'sec4', ['sec3']);
+  // 中国 約2750 ＋ 村瀬隊 150
+  const H9 = kkB('k9'), chq = ktUnit('中国軍 本陣', 'orange', H9.x, H9.z, 320, mixCnSp, { role: 'hq', reg: true });
+  chq.lead = hgMkCn(chq, '総大将', true, 0); KT.gen = chq.lead; HG.cmd = chq.lead; if (KT.gen) { KT.gen.hgCmd = true; KT.gen.ks2Title = KT.gen.ukTag = '中国軍 総大将'; }
+  const cn = [['中国軍 第一隊', -10, -395, 200, mixCnSp, 'spear'], ['中国軍 第二隊', 40, -275, 220, mixCnSp, 'spear'], ['中国軍 弩隊 一', -20, -140, 200, mixCnXb, 'xbow'], ['中国軍 第三隊', 40, -15, 240, mixCnSp, 'spear'],
+    ['中国軍 機動隊', -50, 45, 200, mixCnFa, 'fast'], ['中国軍 第四隊', 10, 185, 240, mixCnSp, 'spear'], ['中国軍 弩隊 二', -15, 200, 200, mixCnXb, 'xbow'], ['中国軍 第五隊', -20, 305, 240, mixCnSp, 'spear'], ['中国軍 第六隊', 40, 350, 200, mixCnXb, 'xbow']];
+  cn.forEach((q, i) => { const p = at(q[1], q[2]), U = ktUnit(q[0], 'orange', p[0], p[1], q[3], q[4], { role: q[5], reg: true, vol: q[5] === 'xbow', sp: q[5] === 'fast' ? 1.38 : undefined }); U.kkHome = 1; hgMkCn(U, q[0].replace('中国軍 ', '') + ' 隊長', i % 3 === 0, i + 1); });
+  for (const B of KT.bases) if (B.team === 'orange' && !B.hq) kkGarUnit(B, 'orange', B.id === 'k6' ? 80 : 60, mixCnSp);
+  // 埋伏の毒：峠の関所の守りに紛れた日本の侍女（見た目は日本の侍女のまま、旗を揚げ直すまでは敵）
+  const P6 = kkB('k6'); KT.passB = P6;
+  const M = ktUnit('寝返り隊', 'orange', P6.x + 8, P6.z + 10, 150, mixBal, { role: 'gar', kind: 'gar', mur: true, jpLook: true });
+  M.base = P6; M.st = 'hold'; M.fm = 'hou'; KT.murU = M; for (const o of M.mem) o.mur = true; hgSlotAll(M);
+  { const e = ks2Mk(P6.x + 8, P6.z + 14, 'mob', 'orange', ks2Gid('midori'), { name: '村瀬 碧', pers: '好戦的', cm: 164, vv: 1 });
+    if (e) { e.hg = true; e.hgU = M; e.hgK = 'midori'; e.hgOff = [0, 4]; e.ks2Named = 'midori'; e.ks2Vk = 'midori'; e.kkMurLead = true; e.kkTag = e.ks2Title = e.ukTag = '寝返り隊 隊長 村瀬'; e.hp = e.hpMax = 5; HG.real.push(e);
+      const q = { team: 'orange', U: M, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, mur: true, hx: 0, hz: -1, hold: 0 }; e.hgO = q; HG.nm.push(q); M.lead = e; KT.mur = e; } }
+  // 開場：上陸した浜、北（谷の奥）を向く
+  player.pos.set(jx + 4, ktH(jx + 4, jz + 18), jz + 18); player.yaw = Math.PI; player.pitch = 0.05; if (player.vel) player.vel.set(0, 0, 0); player.terrOk = null;
+  showBanner('九重谷', '奪われた谷を、海から取り返す'); bannerTimer = 4.5;
+  ktHud().style.display = 'block'; kkMap();
+  if (TEST) window.__kt = { KT, hg: HG, step: (n, dt) => { const d = dt || 0.1; for (let i = 0; i < n; i++) { time += d; if (typeof hgUpdate === 'function') hgUpdate(d); if (typeof updatePlayer === 'function') updatePlayer(d); if (typeof updateEnemies === 'function') updateEnemies(d); if (typeof ktPost === 'function') ktPost(d); if (typeof updateTags === 'function') updateTags(); } } };
+}
+function kkOpen(dt) {
+  if (KT.ph === 'battle' || KT.ph === 'done') return; KT.pt += dt;
+  if (KT.pt > 0.8 && !KT.o1) { KT.o1 = 1; hgSay('sumi', KK_LN.brief, 2.1); }
+  if (KT.pt > 7.6 && !KT.o2) { KT.o2 = 1; hgSay('sysop', KK_LN.kiri, 2.1); }
+  if (KT.pt > 12.4 && !KT.o3) { KT.o3 = 1; hsKing(KK_LN.king); }
+  if (KT.pt > 15.5) { KT.ph = 'battle'; KT.pt = 0; KT.battleT = 0; for (const U of HG.UB.concat(HG.UO)) if (U.role !== 'gar' && U.role !== 'det' && typeof hgStaffMedics === 'function') hgStaffMedics(U); showBanner('全隊、前へ', '谷の拠点を一つずつ取り返す'); bannerTimer = 2.8; ktLater(4, () => hgSay('reika', KK_LN.reika, 1.9)); }
+}
+// ---- 拠点の落ち方：兵長が討たれるか守りが全滅 → 旗を降ろして退く → 空いた拠点を先に押さえた側のもの ----
+function kkVoice(t, vk, x, z, R) { const f = typeof ks2VoiceFile === 'function' ? ks2VoiceFile(t, vk) : null, d = Math.hypot(x - player.pos.x, z - player.pos.z); if (f && VoicePack.ok && d < (R || 60)) VoicePack.play(f, Math.min(d, 55), 1.2, 1); return d; }
+function kkNearOwn(team, B) { let b = null, bd = 1e9; for (const Q of KT.bases) { if (Q === B || Q.team !== team) continue; const d = Math.hypot(Q.x - B.x, Q.z - B.z); if (d < bd) { bd = d; b = Q; } } return b; }
+function kkFall(B, why) {
+  const old = B.team, g = B.gar; B.gar = null; KT.kkLog.push([Math.round(HG.t), B.label, old, why]);
+  if (g && g.st !== 'gone' && g.mem.some(o => o.alive)) { g.role = 'det'; g.kind = 'inf'; g.base = null; g.chief = null; g.name = B.label + ' 守備（退却）'; const H = kkNearOwn(old, B); if (H) ktOrder(g, 'go', H.x, H.z, { B: H }); }
+  ktSetFlag(B, 'none'); B.occT = 0; B.fallT = HG.t;
+  showBanner(why === 'chief' ? '拠点兵長が討たれた' : '拠点の守りが全滅', B.label + '　旗が降ろされた'); bannerTimer = 2.4;
+  if (old === 'blue') { kkVoice(KK_MOB.chief, 'kmob', B.x, B.z, 70);
+    if (why === 'chief' && (KT.kkSaid.ojou || 0) < HG.t) { const S = HG.UB.find(U => U.lk === 'ojou' && U.st !== 'gone'); if (S && HG.by.ojou && isUp(HG.by.ojou)) { KT.kkSaid.ojou = HG.t + 90; ktLater(1.5, () => hgSay('ojou', KK_LN.ojou, 1.9)); const D = ktDetach(S, B, 22); if (D) ktOrder(D, 'go', B.x, B.z, { B }); } }
+    else ktLater(2.0, () => hgSay('sumi', KK_LN.lost, 1.8)); }
+  else { const d = kkVoice(KK_ZH.chief[0], 'zhu', B.x, B.z, 60); }
+}
+function kkMakeGar(by, B) {
+  if (!by || by.st === 'gone') return null;
+  if (by.role === 'det') { ktDetArrive(by, B); return B.gar; }
+  const A = by.mem.filter(o => o.alive && !o.named && !o.real && !o.ktW), n = Math.min(by.team === 'blue' ? 30 : 40, A.length - 6); if (n < 4) return null;
+  A.sort((a, b) => Math.hypot(a.x - B.x, a.z - B.z) - Math.hypot(b.x - B.x, b.z - B.z)); const take = A.slice(0, n);
+  const G = { name: B.label + ' 守備', team: by.team, x: B.x, z: B.z, tx: B.x, tz: B.z, fx: 0, fz: by.team === 'blue' ? 1 : -1, n, n0: n, mem: take, mor: 100, st: 'hold', lead: null, names: [], kind: 'gar', role: 'gar', base: B, sp: 1.1, fm: 'hou', af: 0.2, cols: 8, hitBy: new Set(), reg: by.reg, flag: null, rT: 0, dis: 0, goT: 1e9 };
+  for (const o of take) { o.U = G; const i = by.mem.indexOf(o); if (i >= 0) by.mem.splice(i, 1); }
+  (by.team === 'blue' ? HG.UB : HG.UO).push(G); B.gar = G; hgSlotAll(G); if (by.ord && by.ord.B === B) by.ord = null; return G;
+}
+function kkOccupy(B, team, by) {
+  ktSetFlag(B, team); B.capT = 0; B.occT = 0; KT.kkLog.push([Math.round(HG.t), B.label, 'occ', team]);
+  const G = kkMakeGar(by, B); if (G) { if (!G.chief || !G.chief.alive) kkChief(G); }
+  showBanner(team === 'blue' ? '拠点を取り返した' : '拠点を奪われた', B.label); bannerTimer = 2.4;
+  if (team === 'blue') { KT.capN++; kkVoice(KK_MOB.take, 'kmob', B.x, B.z, 70);
+    ktLater(1.6, () => { if (!KT.fumi1) { KT.fumi1 = 1; hgSay('fumi', KK_LN.fumi1, 1.9); } else if (B.num) hgSay('fumi', kkFumiLine(B.num), 1.85); });
+    if ((B.kind === 'supply' || B.kind === 'both') && !KT.hay1) { KT.hay1 = 1; ktLater(6.5, () => hgSay('sec2', KK_LN.hayase, 1.8)); } }
+  else { if (KT.gen) hgZh(KT.gen, KK_ZH.take, 1.5); }
+}
+function kkBasesTick(dt) {
+  for (const B of KT.bases || []) {
+    const pr = ktPres(B);
+    if (B.hq) {
+      const def = B.team === 'blue' ? pr.b : pr.o, atk = B.team === 'blue' ? pr.o : pr.b;
+      if (atk > def && atk >= 10) B.capT += dt; else B.capT = Math.max(0, B.capT - dt * 0.6);
+      const genDown = B.team === 'orange' && KT.gen && !isUp(KT.gen);
+      if ((B.capT >= 12 || genDown) && !KT.done) { KT.done = true; ktSetFlag(B, B.team === 'blue' ? 'orange' : 'blue');
+        if (B.team === 'blue') { hgSay('sumi', KK_LN.win, 2); holdEnd(true, '勝ち', genDown ? '中国軍の総大将を討ち、谷を取り返した' : '山城を落とし、谷を取り返した', ktResult()); }
+        else { hgSay('sumi', KK_LN.loseHq, 2); holdEnd(false, '負け', '上陸した本陣が落ちた', ktResult()); } }
+      continue;
+    }
+    if (B.team === 'none') {
+      const t = pr.b >= 4 && pr.o === 0 ? 'blue' : pr.o >= 4 && pr.b === 0 ? 'orange' : null;
+      if (t && t === B.occW) B.occT += dt; else { B.occW = t; B.occT = 0; }
+      if (t && B.occT >= 3) { const L = t === 'blue' ? HG.UB : HG.UO; const by = L.filter(U => U.st !== 'gone' && U.role !== 'gar' && U.role !== 'hq' && U.mem.some(o => o.alive)).sort((a, b) => Math.hypot(a.x - B.x, a.z - B.z) - Math.hypot(b.x - B.x, b.z - B.z))[0]; if (by && Math.hypot(by.x - B.x, by.z - B.z) < B.r + 40) kkOccupy(B, t, by); else B.occT = 0; }
+      continue;
+    }
+    const g = B.gar, alive = g && g.st !== 'gone' ? g.mem.filter(o => o.alive).length : 0;
+    if (g && alive && !g.chief) kkChief(g);
+    if (!alive) kkFall(B, 'wipe'); else if (g.chief && !g.chief.alive) kkFall(B, 'chief');
+    else if (B.team === 'blue' && (B.team === 'blue' ? pr.o : pr.b) >= 4 && (B.yellT || 0) < HG.t) { B.yellT = HG.t + 18; kkVoice(KK_MOB.hold, 'kmob', B.x, B.z, 55);
+      if ((KT.kkSaid.omi || 0) < HG.t && B.x > kkCx(B.z)) { const O = HG.UB.find(U => U.lk === 'omiya' && U.st !== 'gone'); if (O && Math.hypot(O.x - B.x, O.z - B.z) < 200) { KT.kkSaid.omi = HG.t + 120; ktOrder(O, 'go', B.x, B.z, { B }); hgSay('omiya', KK_LN.omiya, 1.9); } } }
+  }
+  const near = ktNearBase(player.pos.x, player.pos.z);
+  if (near && near.team === 'blue' && (near.kind === 'supply' || near.kind === 'both' || near.hq) && player.arrows != null) { KT.arrT = (KT.arrT || 0) + dt; if (KT.arrT > 1.2) { KT.arrT = 0; player.arrows = Math.min(player.arrowsMax || 40, (player.arrows || 0) + 2); } }
+}
+// 補給・救護の拠点で数秒戦わずにいれば、隊ごと体力が戻る
+function kkRest(dt) {
+  KT.rsT = (KT.rsT || 0) - dt; if (KT.rsT > 0) return; KT.rsT = 1;
+  for (const U of HG.UB.concat(HG.UO)) {
+    if (U.st === 'gone' || U.role === 'hq' || U.mur && !KT.murRev) continue;
+    if (U.backed && !U.kkBk) { U.kkBk = 1; if (U.lk === 'hirose' && HG.by.shizuka && isUp(HG.by.shizuka)) hgSay('shizuka', KK_LN.shizuka, 1.85); } if (!U.backed) U.kkBk = 0;
+    if (U.lk === 'omiya' && U.st === 'fight' && (KT.kkSaid.omi2 || 0) < HG.t && U.lp2 != null && U.lp2 - U.up > 8) { KT.kkSaid.omi2 = HG.t + 100; hgSay('omiya', KK_LN.omiya2, 1.85); for (const o of U.mem) if (o.flee > 0) o.flee = 0; } U.lp2 = U.up;
+    let H = null; for (const B of KT.bases) if (B.team === U.team && (B.kind === 'supply' || B.kind === 'medical' || B.kind === 'both' || B.hq) && Math.hypot(B.x - U.x, B.z - U.z) < B.r + 16) { H = B; break; }
+    if (!H || U.st === 'fight' || ktFoe(U, 30)) { U.restT = 0; continue; }
+    U.restT = (U.restT || 0) + 1; if (U.restT < 4) continue;
+    let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5) { o.hp = Math.min(5, o.hp + 0.8 * chUnit(U).hl); o.ktFt = 0; n++; }
+    for (const e of HG.real || []) if (e.hgU === U && isUp(e) && e.hp < e.hpMax) e.hp = Math.min(e.hpMax, e.hp + 0.5);
+    KT.kkHeal = (KT.kkHeal || 0) + n; if (n && U.role !== 'gar' && (U.restSay || 0) < HG.t) { U.restSay = HG.t + 60; if (U.team === 'blue') ktMobCall(U, KK_MOB.rest); (KT.restLog = KT.restLog || []).push([Math.round(HG.t), U.name, H.label, n]); }
+  }
+}
+// ---- 埋伏の毒：殿が峠の関所に近づくと、村瀬隊が敵の旗を降ろし、こちらの旗を揚げる（一度だけ） ----
+function kkMurTick() {
+  if (KT.murRev || !KT.passB || KT.ph !== 'battle') return;
+  const B = KT.passB, near = Math.hypot(player.pos.x - B.x, player.pos.z - B.z) < 55;
+  if (!near && B.team === 'orange') return;
+  KT.murRev = true; KT.murT = HG.t;
+  const M = KT.murU, live = M ? M.mem.filter(o => o.alive) : [];
+  for (const e of HG.rl.slice()) if (e.hgO && e.hgO.mur && isUp(e)) { hgDemote(e); const i = HG.rl.indexOf(e); if (i >= 0) HG.rl.splice(i, 1); }
+  if (M) { const io = HG.UO.indexOf(M); if (io >= 0) HG.UO.splice(io, 1); HG.UB.push(M); M.team = 'blue'; M.fz = 1; M.name = '潜入隊（村瀬隊）'; if (M.flag && M.flag.parent) M.flag.parent.remove(M.flag); M.flag = hgFlag('blue');
+    for (const o of M.mem) { if (o.team === 'orange') { o.team = 'blue'; const k = HG.O.indexOf(o); if (k >= 0) HG.O.splice(k, 1); HG.B.push(o); } } }
+  const e = KT.mur; if (e) { e.team = 'blue'; e.ks2Cn = false; if (e.fg && e.fg.material) e.fg.material.color.setHex(0x5ab0ff); e.kkTag = e.ks2Title = e.ukTag = '潜入隊 隊長 村瀬女爵'; if (e.hgO) e.hgO.team = 'blue'; if (isUp(e)) HG.by.midori = e; }
+  // 旗を揚げ直す：関所はこちらのもの。中国の守りは退く
+  const g = B.gar; if (g && g.team === 'orange' && g.st !== 'gone') { g.role = 'det'; g.kind = 'inf'; g.base = null; g.chief = null; const H = kkNearOwn('orange', B); if (H) ktOrder(g, 'go', H.x, H.z, { B: H }); }
+  ktSetFlag(B, 'blue'); B.gar = null; if (M && live.length) { M.role = 'gar'; M.kind = 'gar'; M.base = B; B.gar = M; M.chief = null; kkChief(M); hgSlotAll(M); }
+  showBanner('峠の関所に、日本の旗', '寝返ったはずの村瀬隊が、旗を揚げ直した'); bannerTimer = 3.6;
+  const k = KT.murK || 0; KT.kkLog.push([Math.round(HG.t), 'reveal', live.length, k]);
+  const say = (dt, f) => ktLater(dt, f), mur = (t) => { if (KT.mur && isUp(KT.mur)) ks2Say(KT.mur, t, 2.1, 'midori'); };
+  say(0.6, () => hgSay('sysop', KK_LN.revK, 2.1)); say(3.6, () => mur(KK_LN.revM)); say(10.5, () => hgSay('fumi', KK_LN.revF, 2.0)); say(15, () => hgSay('omiya', KK_LN.revO, 1.95));
+  if (k === 0) say(18.5, () => mur(KK_LN.m0));
+  else if (k < 10) { say(18.5, () => mur(KK_LN.m1)); say(24.5, () => hsKing(KK_LN.k1)); }
+  else { say(18.5, () => mur(KK_LN.m2)); say(25, () => hgSay('sumi', KK_LN.s2, 2.0)); }
+}
+// 名札（体力の棒の上）：拠点兵長・拠点兵・寝返り隊／潜入隊
+function kkTagOf(e) { const o = e.hgO, U = o && o.U; let t = null;
+  if (e.kkMurLead) t = KT.murRev ? '潜入隊 隊長 村瀬女爵' : '寝返り隊 隊長 村瀬';
+  else if (o && o.mur && U && U.role === 'gar' && KT.murRev && U.base) t = o.kkCh ? '拠点兵長' : '拠点兵';
+  else if (o && o.mur) t = KT.murRev ? '潜入隊' : '寝返り隊';
+  else if (U && U.role === 'gar' && U.base) t = o.kkCh ? '拠点兵長' : '拠点兵';
+  if (e.kkTag !== t) { e.kkTag = t; e.tagKey = null; } }
+function kkAffil(t) { const o = t.hgO; if (!(o && o.mur) && !t.kkMurLead) return ''; return KT.murRev ? '所属：殿の軍（情報室より潜入）' : '所属：中国軍（寝返り）'; }
+// 地図（右上）：拠点の色と殿の位置
+function kkMap() { let c = $('kkMap'); if (!c) { c = document.createElement('canvas'); c.id = 'kkMap'; c.width = 150; c.height = 270; c.style.cssText = 'position:fixed;z-index:35;left:auto;right:8px;top:64px;width:120px;height:216px;background:rgba(12,10,8,.55);border-radius:6px;pointer-events:none'; document.body.appendChild(c); } c.style.display = 'block'; return c; }
+function kkMapTick() {
+  if ((KT.mapT = (KT.mapT || 0) - 1) > 0) return; KT.mapT = 12;
+  const c = kkMap(), g = c.getContext('2d'), W = c.width, H = c.height, s = H / 1240, X = x => W / 2 + x * s, Y = z => H / 2 - z * s;
+  g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(63,117,144,.85)'; g.fillRect(0, Y(-595), W, H - Y(-595));
+  g.beginPath(); for (let z = -600; z <= 620; z += 20) g.lineTo(X(kkCx(z) - kkHw(z)), Y(z)); for (let z = 620; z >= -600; z -= 20) g.lineTo(X(kkCx(z) + kkHw(z)), Y(z)); g.closePath(); g.fillStyle = 'rgba(120,140,90,.75)'; g.fill();
+  g.strokeStyle = 'rgba(90,150,180,.95)'; g.lineWidth = 2; g.beginPath(); for (let x = -330; x <= 330; x += 20) g.lineTo(X(x), Y(kkRiverZ(x))); g.stroke();
+  for (const U of HG.UB.concat(HG.UO)) { if (U.st === 'gone' || !(U.up > 0)) continue; g.fillStyle = U.team === 'blue' ? 'rgba(140,200,255,.8)' : 'rgba(255,160,90,.8)'; g.fillRect(X(U.x) - 1.5, Y(U.z) - 1.5, 3, 3); }
+  for (const B of KT.bases || []) { g.beginPath(); g.arc(X(B.x), Y(B.z), B.hq ? 7 : 5, 0, Math.PI * 2); g.fillStyle = B.team === 'blue' ? '#5ab0ff' : B.team === 'orange' ? '#ff8a30' : '#9a9a9a'; g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1; g.stroke(); }
+  const px = X(player.pos.x), py = Y(player.pos.z), a = player.yaw; g.save(); g.translate(px, py); g.rotate(a + Math.PI); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(4.5, 5); g.lineTo(-4.5, 5); g.closePath(); g.fill(); g.restore();
+}
+function kkPost(dt) {   // 谷の外（山肌の奥）へは行けない
+  const p = player.pos, cx = kkCx(p.z), hw = kkHw(p.z) + 18, d = p.x - cx;
+  if (Math.abs(d) > hw) p.x = cx + Math.sign(d) * hw; if (p.z < -600) p.z = -600; if (p.z > 600) p.z = 600;
+}
+function kkTick(dt) {
+  kkRest(dt); kkMurTick(); kkMapTick();
+  if ((KT.tgT = (KT.tgT || 0) - dt) <= 0) { KT.tgT = 0.5; for (const e of HG.rl) kkTagOf(e); if (KT.mur) kkTagOf(KT.mur); }
 }
 
 const HG_TITLE = { ojou: '西園寺隊 隊長 西園寺', omiya: '大宮隊 隊長 大宮', fumi: '綾瀬隊 隊長 綾瀬', sec2: '早瀬隊 隊長 早瀬', hirose: '早瀬隊 副官 広瀬', reika: '白石隊 隊長 白石大佐', shizuka: '久遠隊 隊長 久遠中佐',
@@ -7631,10 +7960,10 @@ function hgLooks(team) { const ok = g => GIRLS[g] && GIRLS[g].front && GIRLS[g].
   if (team === 'orange') { const L = KS2_CN_LOOKS.filter(g => g !== 'cn05' && g !== 'cn01' && ok(g)); return L.length ? L : ['cn02'].filter(ok); }
   const L = jpMobPool().filter(ok); return L.length ? L : jpMobLooks().filter(ok); }   // 日本側は登録した見た目をすべて均等に（件数の上限で新しい顔だけに偏らせない）
 function hgPickW(U) { if (U && U.mix) { const r0 = Math.random(), m = U.mix, sh = m.sh || 0, sp = m.sp || 0, ng = m.ng || 0; if (r0 < sh) return 'shield'; if (r0 < sh + sp) return 'spear'; if (r0 < sh + sp + ng) return 'dao'; return 'spear'; } const r = Math.random(); if (U.kind === 'cav') return 'spear'; if (U.team === 'blue') return U.kind === 'inf' && r < 0.22 ? 'shield' : 'spear'; if (U.kind === 'det') return r < 0.55 ? 'dao' : 'knife'; if (U.reg) return r < 0.42 ? 'shield' : 'spear'; if (U.kind === 'raid') return r < 0.4 ? 'dao' : r < 0.7 ? 'knife' : 'boom'; return r < 0.5 ? 'dao' : 'spear'; }   // 漢の正規軍：盾と槍（弓は弩）。南蛮：大刀・投げナイフ・ブーメラン。味方：盾持ちと槍
-function hgAdd(U, x, z, arch) { const team = U.team, L = team === 'orange' ? HG.lkO : HG.lkB; if (!L || !L.length || HG.px.length >= HG.cap) return null; let G = null;
+function hgAdd(U, x, z, arch) { const team = U.team, L = U.jpLook ? HG.lkB : team === 'orange' ? HG.lkO : HG.lkB; if (!L || !L.length || HG.px.length >= HG.cap) return null; let G = null;
   for (let k = 0; k < L.length; k++) { G = hgGroup(L[(HG.lkI++ + k) % L.length]); if (G && G.list.length < G.cap) break; G = null; } if (!G) return null;
   const o = { team, U, x, z, hp: 5, alive: true, arch, w: arch ? (U.reg ? 'xbow' : 'bow') : hgPickW(U), cd: rand(0.5, 3), G, gid: G.gid, i: G.list.length, k: HG.px.length, ry: 0, slot: U.mem.length, atk: 0, hx: U.fx, hz: U.fz, real: null, flee: 0, hold: 0, dI: 0, reT: 0 };
-  o.prof = team === 'orange' ? { name: ks2Name('cn'), pers: pick(PERS_KEYS), cm: 154 + ((o.k * 7) % 14), vv: 1 } : makeProfile();
+  if (U.mur) o.mur = true; o.prof = team === 'orange' && !U.jpLook ? { name: ks2Name('cn'), pers: pick(PERS_KEYS), cm: 154 + ((o.k * 7) % 14), vv: 1 } : makeProfile();
   if (U.horde || U.kind === 'cav' || U.kind === 'raid') { const R = (U.kind === 'cav' ? 2.2 : 1.3) * Math.sqrt(U.n), a = rand(0, 6.283), rr = R * Math.sqrt(Math.random()); o.ox = Math.cos(a) * rr * 1.5; o.oz = Math.sin(a) * rr * 0.8; }   // 隊列を組まない者：一人ずつ勝手な場所
   { const N = HG.wn, w = o.w; if (w === 'bow') o.wi = N.bow++; else if (w === 'xbow') o.wi = N.xb++; else if (w === 'dao') o.wi = N.dao++; else if (w === 'boom') o.wi = N.boom++; else if (w === 'knife' || w === 'shield') o.wi = N.kai++; if (w === 'shield') o.si = N.sh++; }   // 武器ごとの詰めた番号（描く数を減らす）
   if (U.kind === 'cav') o.hk = HG.cavN++; G.list.push(o); G.im.count = G.list.length; U.mem.push(o); HG.px.push(o); (team === 'blue' ? HG.B : HG.O).push(o); HG.total[team]++; return o; }
@@ -7761,7 +8090,8 @@ function hgCmdText(U) { if (!U) return ''; if (U.mergedTo) return cnForceJp(U.me
 function hgHoverHtml(t, pic) { const U = hgUnitOf(t), dead = t.state === 'down' || (t.hgO && !t.hgO.alive);
   const col = t.team === 'blue' ? '#7cc0ff' : '#ffa040', name = (t.prof && t.prof.name) || (t.hgO && t.hgO.medic ? '医務班' : '') || t.ukTag || '侍女';
   const hp = t.hgO ? t.hgO.hp : t.hp, hpMax = t.hgO ? (t.hgO.hpMax || 5) : (t.hpMax || 5);
-  return (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${col}">${hgCmdText(U)}</u><b>${name}</b>` + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, (hp || 0) / (hpMax || 5) * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`); }
+  const kka = (KT.on && KT.kk) ? kkAffil(t) : '', kkr = (KT.on && KT.kk && t.kkTag && /拠点兵/.test(t.kkTag)) ? '・' + t.kkTag : '';
+  return (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${col}">${hgCmdText(U)}${kkr}</u><b>${name}</b>` + (kka ? `<span>${kka}</span>` : '') + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, (hp || 0) / (hpMax || 5) * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`); }
 function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.prof = p.team === 'orange' ? { name: ks2Name('cn'), pers: '冷静', cm: 158, vv: 1 } : makeProfile();
   const pr = p.prof;
   return { hgFake: 1, hgO: p, hgU: p.U, state: p.alive ? 'idle' : 'down', team: p.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: p.arch ? 'archer' : 'mob', hp: p.hp, hpMax: p.hpMax || 5, figH: p.ride ? 2.4 : 1.65, s: { position: new V3(p.x, 0, p.z) }, baseY: 0, crouch: 0, ukTag: p.medic ? '医務班 ' + pr.name : undefined }; }
@@ -7780,7 +8110,7 @@ function hgNear(x, z, team, r, nn) { const M = HG.grid, cx = Math.floor(x / 8), 
 function hgNearCn(x, z, r) { const out = []; const M = HG.grid, cx = Math.floor(x / 8), cz = Math.floor(z / 8), n = Math.ceil(r / 8); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + 1); if (L) for (const o of L) if (o.alive && Math.hypot(o.x - x, o.z - z) < r) out.push(o); } return out; }
 // ---- 打たれる・倒れる（本物の NPC になっている者は本物の当たり） ----
 function hgHurt(o, dmg, byPlayer, from) { if (!o.alive) return; if (o.tank) { hgTankHit(o.tank, dmg); return; } if (o.real) { if (isUp(o.real)) damageEnemy(o.real, dmg * chInd(o.real).def, from || new V3(o.x, 0, o.z), false, null, byPlayer ? 'player' : null); return; }
-  o.kn = 0.25; if (o.hp - dmg > 0) { o.hp -= dmg; return; } if (byPlayer) { HG.pK++; if (o.team === 'orange') player.kills++; } hgDie(o); if (byPlayer && sfxGate({ x: o.x, z: o.z }, 60)) Sfx.arrowFlesh(new V3(o.x, 1.2, o.z)); }
+  o.kn = 0.25; if (o.hp - dmg > 0) { o.hp -= dmg; return; } if (byPlayer && o.mur && !KT.murRev) KT.murK = (KT.murK || 0) + 1; if (byPlayer) { HG.pK++; if (o.team === 'orange') player.kills++; } hgDie(o); if (byPlayer && sfxGate({ x: o.x, z: o.z }, 60)) Sfx.arrowFlesh(new V3(o.x, 1.2, o.z)); }
 function hgDie(o, realBody) { if (o.chasing != null) hgChaseDrop(o); o.alive = false; o.hp = 0; o.ry = rand(0, 6.28); o.dI = realBody ? -2 : -1; if (!realBody && HG.dg) { const k = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(k); if (!L) HG.dg.set(k, L = []); L.push(o); } if (o.team === 'blue') HG.lostB++; else HG.lostO++; const U = o.U; U.mor = Math.max(0, U.mor - 70 / U.n * chUnit(U).mr); U.dead = (U.dead || 0) + 1; }
 // ---- 群れの一人ずつ（毎フレーム一部だけ） ----
 //  打ち込みの結果：当たり／外れ・受け・盾・かわし（見える反応。血は出さない）
@@ -8160,10 +8490,10 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
 // ---- 近くの者：本物の NPC（絵と同じ娘・同じ場所で入れ替わる） ----
 function hgPromote(o) { const U = o.U, e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, undefined); if (!e) return null;
   e.hg = true; e.hgO = o; e.hgU = U; e.hp = Math.max(1, o.hp); e.hpMax = Math.max(e.hp, o.hpMax || 5); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
-  if (o.team === 'orange') e.ks2Cn = true; if (o.prof) { e.prof = o.prof; e.P = PERS[o.prof.pers] || e.P; } else { if (o.team === 'orange') e.prof.name = ks2Name('cn'); o.prof = e.prof; }
+  if (o.team === 'orange' && !o.mur) e.ks2Cn = true; if (o.prof) { e.prof = o.prof; e.P = PERS[o.prof.pers] || e.P; } else { if (o.team === 'orange') e.prof.name = ks2Name('cn'); o.prof = e.prof; }
   if (o.arch) { e.kind = 'archer'; e.ammo = 99; } else if (o.w === 'spear') { e.yari = true; makeYari(e); }
   else { e.hgW = o.w; if (o.w === 'dao') e.nagi = true; if (o.w === 'shield') { e.sgkShield = true; const m = ks2ShMesh(true); m.position.set(0, 0.66, 0.42); e.s.add(m); } if (o.w === 'boom') { const m = hgBmMesh(); m.scale.setScalar(1.5); m.rotation.set(-1.3, 0, 0.4); m.position.set(0.3, 1.05, 0.22); e.s.add(m); } }   // 大刀（写真の薙刀）・投げナイフ・ブーメラン・盾
-  o.real = e; if (typeof hgStkToReal === 'function') hgStkToReal(o, e); HG.rl.push(e); return e; }
+  o.real = e; if (typeof hgStkToReal === 'function') hgStkToReal(o, e); HG.rl.push(e); if (KT.on && KT.kk) kkTagOf(e); return e; }
 function hgDemote(e) { const o = e.hgO, p = e.s.position; o.x = p.x; o.z = p.z; o.hp = Math.max(1, e.hp); if (typeof hgStkFromReal === 'function') hgStkFromReal(e); o.real = null; o.drawn = 0; const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); e.state = 'down'; try { disposeNpc(e); } catch (_) {} }
 function hgLod(dt) { if ((HG.lodT -= dt) > 0) return; HG.lodT = 0.25; const pp = player.pos, Rin = LITE ? 20 : 28, Rout = Rin + 8, cap = LITE ? 50 : 100;
   for (let i = HG.rl.length - 1; i >= 0; i--) { const e = HG.rl[i], o = e.hgO; if (!isUp(e)) { if (o.alive) hgDie(o, true); HG.rl.splice(i, 1); continue; }   // 倒れた本物の体はそのまま残す
@@ -24711,6 +25041,7 @@ const STAGES = {
   kaigi: { name: '月例総督会議', desc: '世界統一のあと。宮殿の大広間で、二十の総督府と画面越しの月例会議。十九時開始。それまでは広間を歩ける（遅れると白瀬が先に始める）。総督を指名して詳しい報告を聞き、議題は殿が裁く。決定は次の月に引き継がれる。' },
   heigen: { name: '平原の大会戦', desc: '見渡すかぎりの平原での大会戦。味方は九隊（本隊を中央後ろに、前に綾瀬・白石・久遠、右翼に西園寺・宮下、左翼に大宮・桜井、遊撃に早瀬隊）約千三百、中国軍は騎馬と祝融の別働隊を含め約千四百。後から湧く兵はいない。弓の射ち合いから正面の衝突、右翼を先に出す斜行陣、早瀬隊の側面攻撃、敵騎馬隊の横撃、祝融の別働隊の背後襲撃、予備隊の投入、そして敵本陣へ。戦える隊が一つ以下になるか、九割を失った側が降伏する。近づいた侍女は一人ずつの兵として戦い、王も群れの敵を射て斬れる。' },
   hasumi: { name: '蓮見城の攻防', desc: '大平原のあと、降伏を装った中国軍が白壁城の恨みに日本へ攻め入った。東海の平野の平城「蓮見城」（惣構の土塁と空堀、城下町、水堀と土橋の枡形大手、三の丸・二の丸・本丸と天守）。約千三百で城を守れ。寄せ手は竹束と陽動、破城槌・攻城塔・破裂弾。守りは横矢と出丸からの反撃、曲輪を一つずつ下げる。戦える兵が尽きた側が降伏する。殿が倒れれば負け。' },
+  kokonoe: { name: '九重谷', desc: '中国軍に奪われた九重谷へ、殿の軍が海から上陸する。浜・漁村・川の渡し・林・峠の関所・城下町・山城と、景色の違う拠点九つを一つずつ取り返す。拠点兵長を討つか守りを全滅させれば旗が降り、先に押さえた側のものになる。補給・救護の拠点で戦わずに休めば隊の体力が戻る。山城の総大将を討てば勝ち。' },
   kyoten: { name: '拠点争奪の野', desc: '平原の大会戦のあと、降伏を装った中国軍が再び平原へ攻めてきた。なだらかな丘の野に、日本の拠点九（本陣を含む）と中国の拠点十（本陣を含む）。旗を奪い、補給と救護の拠点を取り合う。敵の本陣を落とすか、制限時間の終わりに多くの拠点を保て。終了は小さなボタンで、自動では終わらない。' },
   tessha: { name: '丘陵の鉄車', desc: '南蛮行軍のあと。湖の先の小さな丘に野営陣を張りはじめたところへ、祝融の呼んだ匈奴の鉄車が来る。白石隊（約六十）は下の川べり。丘を下りて救うか、丘の上から弓で援護するか。丘に留まれば、後ろの森から祝融の藤甲兵が回り込み、鉄車も増える。丘の上の兵は約八百（1体＝1人。画面に出ない分は後続として数える）。' },
   kosui: { name: '南蛮行軍', desc: '山岳の関所の先、中国南部の密林。先鋒の白石隊（白石・久遠）は一日先を行く。道には先鋒の戦いの跡、布に包まれた白石隊、衛生兵の手当ての跡。妻娘返らずの湖を筏で渡り、向こう岸で白石隊と合流――そこへ祝融の藤甲兵が現れる。湖を背に、背水の陣。兵は千（1体＝1人。画面に出ない分は後続として数える）、南蛮の藤甲兵は二百。' },
@@ -33801,9 +34132,9 @@ function loadStage(name) {
   if (MTN.stones) for (const s of MTN.stones) if (s.m) scene.remove(s.m);
   MTN.stones = []; MTN.on = false;
   SNOW.on = false; SNOW.blizzard = false; BEACH.on = false; TRENCH.on = name === 'trench';
-  document.documentElement.classList.remove('ktsub'); stageLook(name); if (typeof thLook === 'function') thLook(name); KS2.on = name === 'kessen2'; if (KS2.on) ks2Look(); TERR.fn = null; SGK.on = name === 'sangaku'; if (SGK.on) sgkLook(); KG.on = name === 'kaigi'; SD.on = name === 'sendai'; AM.on = name === 'amazon'; HG.on = name === 'heigen' || name === 'kyoten'; KT.on = name === 'kyoten'; FRF.on = name === 'frField'; HS.on = name === 'hasumi'; KOS.on = name === 'kosui' || name === 'tessha'; KOS.ts = name === 'tessha'; YJ.on = false;
+  document.documentElement.classList.remove('ktsub'); stageLook(name); if (typeof thLook === 'function') thLook(name); KS2.on = name === 'kessen2'; if (KS2.on) ks2Look(); TERR.fn = null; SGK.on = name === 'sangaku'; if (SGK.on) sgkLook(); KG.on = name === 'kaigi'; SD.on = name === 'sendai'; AM.on = name === 'amazon'; HG.on = name === 'heigen' || name === 'kyoten' || name === 'kokonoe'; KT.on = name === 'kyoten' || name === 'kokonoe'; KT.kk = name === 'kokonoe'; FRF.on = name === 'frField'; HS.on = name === 'hasumi'; KOS.on = name === 'kosui' || name === 'tessha'; KOS.ts = name === 'tessha'; YJ.on = false;
   if (name === 'usTown') campBuildTown(); else if (name === 'usPal') campBuildPal(); else if (name === 'yamajiro') yjBuild(); else if (name === 'usOdw') odwBuild(); else
-  if (name === 'heigen') { buildHg(); hgLook(); } else if (name === 'kyoten') { buildKt(); ktLook(); } else if (name === 'frField') { buildFrf(); frfLook(); } else if (name === 'hasumi') { buildHs(); hsLook(); } else if (name === 'kaigi') buildKaigi(); else if (name === 'sendai') buildSendai(); else if (name === 'amazon') buildAmazon(); else if (name === 'tessha') { buildTs(); kosLook(0); } else if (name === 'kosui') { buildKos(); kosLook(0); } else if (name === 'sangaku') buildSgk(); else if (name === 'kessen2') buildKs2(); else if (name === 'tenhou') buildTenhou(); else if (/^ab\d/.test(name)) abBuild(name); else if (name === 'fubuki') buildFubuki(); else if (name === 'palace') buildPalace(); else if (name === 'usDrop') buildUsDrop(); else if (name === 'usRaid') buildUsRaid(); else if (name === 'usDuel') buildUsDuel(); else if (name === 'frSea') buildFrSea(); else if (name === 'ukParty' || name === 'ks2Feast') buildUkParty(); else if (name === 'ukLanding') buildUkLanding(); else if (name === 'ukPrincess') buildUkPrincess(); else if (name === 'ukNight') buildUkNight(); else if (name === 'ukHarbor') buildUkHarbor(); else if (name === 'ukMeet') buildUkMeet(); else if (name === 'fort') buildFort(); else if (name === 'plane') buildPlane(); else if (name === 'castle') buildCastle(); else if (name === 'beach') buildBeach(); else if (name === 'snow') buildSnow(); else if (name === 'mtn') buildMountain(); else if (name === 'twofront') buildTwoFront(); else if (name === 'airport') buildAirport(); else if (name === 'trench') buildTrench(); else if (name === 'nightRaid') buildNightRaid(); else if (name === 'island') buildIsland(); else if (name === 'nanban') buildNanban(); else if (/^keiku/.test(name)) { CV.act = name === 'keiku2' ? 2 : name === 'keiku3' ? 3 : name === 'keiku4' ? 4 : 1; buildKeiku(); } else buildPlains();
+  if (name === 'heigen') { buildHg(); hgLook(); } else if (name === 'kyoten') { buildKt(); ktLook(); } else if (name === 'kokonoe') { kkBuild(); kkLook(); } else if (name === 'frField') { buildFrf(); frfLook(); } else if (name === 'hasumi') { buildHs(); hsLook(); } else if (name === 'kaigi') buildKaigi(); else if (name === 'sendai') buildSendai(); else if (name === 'amazon') buildAmazon(); else if (name === 'tessha') { buildTs(); kosLook(0); } else if (name === 'kosui') { buildKos(); kosLook(0); } else if (name === 'sangaku') buildSgk(); else if (name === 'kessen2') buildKs2(); else if (name === 'tenhou') buildTenhou(); else if (/^ab\d/.test(name)) abBuild(name); else if (name === 'fubuki') buildFubuki(); else if (name === 'palace') buildPalace(); else if (name === 'usDrop') buildUsDrop(); else if (name === 'usRaid') buildUsRaid(); else if (name === 'usDuel') buildUsDuel(); else if (name === 'frSea') buildFrSea(); else if (name === 'ukParty' || name === 'ks2Feast') buildUkParty(); else if (name === 'ukLanding') buildUkLanding(); else if (name === 'ukPrincess') buildUkPrincess(); else if (name === 'ukNight') buildUkNight(); else if (name === 'ukHarbor') buildUkHarbor(); else if (name === 'ukMeet') buildUkMeet(); else if (name === 'fort') buildFort(); else if (name === 'plane') buildPlane(); else if (name === 'castle') buildCastle(); else if (name === 'beach') buildBeach(); else if (name === 'snow') buildSnow(); else if (name === 'mtn') buildMountain(); else if (name === 'twofront') buildTwoFront(); else if (name === 'airport') buildAirport(); else if (name === 'trench') buildTrench(); else if (name === 'nightRaid') buildNightRaid(); else if (name === 'island') buildIsland(); else if (name === 'nanban') buildNanban(); else if (/^keiku/.test(name)) { CV.act = name === 'keiku2' ? 2 : name === 'keiku3' ? 3 : name === 'keiku4' ? 4 : 1; buildKeiku(); } else buildPlains();
   builtStage = name;
   stageReceiveShadows();
 }
@@ -35929,6 +36260,7 @@ function tidyEnemyTag(e) {
 function tagLabel(e) {
   const p = (e.prof && e.prof.name || '').split(' '), nm = p.length >= 2 ? p.slice(0, -2).concat(p.slice(-2).join('')).join(' ') : (e.prof && e.prof.name);
   if (e.seated && PLANE.intro) return nm;   // 奇襲の前：乗客として名前だけ
+  if (e.kkTag) return e.kkTag;
   const tidy = tidyEnemyTag(e); if (tidy) return tidy;
   if (e.ukTag) return cnForceJp(e.ukTag);
   if (KS2.on && e.ks2) return ks2TagPre(e) + ' ' + nm;
@@ -35953,7 +36285,7 @@ function updateTags() {
     if (e.tag) e.tag.visible = false;
     if (e.state === 'down') continue;
     const d = Math.hypot(e.s.position.x - camera.position.x, e.s.position.z - camera.position.z);
-    if (d < TAG_R && (e.sq || e.runner || e.saiRunner || e.medic || e.ojou || e.ukTag || (KS2.on && e.ks2 && !e.ks2Gave && !e.ks2Hid))) tagNear.push([d, e]);
+    if (d < TAG_R && (e.kkTag || e.sq || e.runner || e.saiRunner || e.medic || e.ojou || e.ukTag || (KS2.on && e.ks2 && !e.ks2Gave && !e.ks2Hid))) tagNear.push([d, e]);
   }
   tagNear.sort((a, b) => a[0] - b[0]);
   if (UK.on) { const n = tagNear.findIndex(t => t[0] > UK_TAG_R); if (n >= 0) tagNear.length = n; if (tagNear.length > 4) tagNear.length = 4; }   // 英国淑女編：近い 4 人だけ（遠くの名札は重なるので出さない）
@@ -36544,6 +36876,7 @@ function damageEnemy(e, dmg, from, crit, hit, by = null) {
 }
 // 戦死判定：倒れるアニメを一度だけ再生し、その姿勢のまま地面に残る（以後は動かない・しゃべらない）
 function killEnemy(e, byPlayer, from) {
+  if (byPlayer && KT.on && KT.kk && !KT.murRev && e.state !== 'down' && ((e.hgO && e.hgO.mur) || e.kkMurLead)) KT.murK = (KT.murK || 0) + 1;
   if (e.campProt && CAMP.on && e.state !== 'down' && !e.campDeadDone) campCmdrDied(e);   // 大将が討たれた：まわりの声・字幕・記録
   if (UK3.on) uk3OnKill(e);   // 第三幕：よじ登る途中で倒れても甲板（舟）の上に
   if (e.airportCrewActor && AIRPORT.on) {
@@ -38771,7 +39104,7 @@ function updateEnemies(dt) {
     }
     const pdx = player.pos.x - p.x, pdz = player.pos.z - p.z, pd = Math.hypot(pdx, pdz);
     if (!e.perch && !e.seated && pd < 0.9 && pd > 1e-4 && Math.abs(player.pos.y - e.baseY) < 1) { p.x -= pdx / pd * (0.9 - pd); p.z -= pdz / pd * (0.9 - pd); }
-    const lim = MECH.on ? MECH.lim : (CV.on ? 420 : FB.on ? 280 : (SGK.on || KOS.on) ? 1100 : KS2.on ? 300 : HG.on ? 300 : FRF.on ? 250 : HS.on ? 260 : AB.on ? 900 : CFG.field);
+    const lim = MECH.on ? MECH.lim : (CV.on ? 420 : FB.on ? 280 : (SGK.on || KOS.on) ? 1100 : KS2.on ? 300 : (HG.on && KT.kk) ? 700 : HG.on ? 300 : FRF.on ? 250 : HS.on ? 260 : AB.on ? 900 : CFG.field);
     p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
     if ((MTN.on || DUAL.on) && !e.perch && !e.seated && !(e.lad && e.lad.ph !== 'go') && e.state !== 'down' && e.state !== 'seppuku') {
       const fy = floorUnder(p.x, p.z, e.baseY + 0.45);
@@ -39764,7 +40097,7 @@ function resetGame() {
   else if (builtStage === 'sangaku') sgkReset();   // 山岳の関所
   else if (builtStage === 'kosui') kosReset();   // 妻娘返らずの湖
   else if (builtStage === 'tessha') { kosReset(); tsReset(); }   // 丘陵の鉄車
-  else if (builtStage === 'heigen') hgReset(); else if (builtStage === 'kyoten') { ktClear(); hgReset(); } else if (builtStage === 'hasumi') hsReset();   // 平原の大会戦・拠点争奪・蓮見城
+  else if (builtStage === 'heigen') hgReset(); else if (builtStage === 'kyoten' || builtStage === 'kokonoe') { ktClear(); hgReset(); } else if (builtStage === 'hasumi') hsReset();   // 平原の大会戦・拠点争奪・蓮見城
   else if (builtStage === 'frField') frfReset();   // 平原の大会戦
   else if (builtStage === 'kaigi') kgReset();
   else if (builtStage === 'sendai') sdReset(); else if (builtStage === 'amazon') amReset();   // 仙台 御視察   // 月例総督会議
@@ -43172,7 +43505,7 @@ function startGame() {
   Sfx.init(); if (Voice.ok) { Voice.pick(); speechSynthesis.cancel(); }
   if (!CAMP.switching) { CAMP.on = stageName === 'usTown' || stageName === 'yamajiro'; if (CAMP.on) campInit(stageName === 'yamajiro'); else campFadeOff(); }   // アメリカ西部編 第二幕／山城の守り
   if (CAMP.on) { if (!CAMP.switching) campDispose(); builtStage = null; campPhaseReset(); }
-  if (stageName === 'kessen2' || stageName === 'sangaku' || stageName === 'kosui' || stageName === 'tessha' || stageName === 'heigen' || stageName === 'kyoten' || stageName === 'kaigi' || stageName === 'sendai' || stageName === 'amazon' || stageName === 'snow' || stageName === 'mtn' || stageName === 'airport' || stageName === 'trench' || stageName === 'island' || stageName === 'nanban' || /^keiku/.test(stageName) || stageName === 'ukMeet' || stageName === 'ukHarbor' || stageName === 'ukNight' || stageName === 'ukPrincess' || stageName === 'ukLanding' || stageName === 'ukParty' || stageName === 'ks2Feast' || stageName === 'frSea' || stageName === 'frField' || stageName === 'hasumi' || stageName === 'usDuel' || stageName === 'fubuki' || stageName === 'palace' || stageName === 'tenhou' || /^ab\d/.test(stageName)) builtStage = null;   // 罠・門・川をやり直しのたびに戻す
+  if (stageName === 'kessen2' || stageName === 'sangaku' || stageName === 'kosui' || stageName === 'tessha' || stageName === 'heigen' || stageName === 'kyoten' || stageName === 'kokonoe' || stageName === 'kaigi' || stageName === 'sendai' || stageName === 'amazon' || stageName === 'snow' || stageName === 'mtn' || stageName === 'airport' || stageName === 'trench' || stageName === 'island' || stageName === 'nanban' || /^keiku/.test(stageName) || stageName === 'ukMeet' || stageName === 'ukHarbor' || stageName === 'ukNight' || stageName === 'ukPrincess' || stageName === 'ukLanding' || stageName === 'ukParty' || stageName === 'ks2Feast' || stageName === 'frSea' || stageName === 'frField' || stageName === 'hasumi' || stageName === 'usDuel' || stageName === 'fubuki' || stageName === 'palace' || stageName === 'tenhou' || /^ab\d/.test(stageName)) builtStage = null;   // 罠・門・川をやり直しのたびに戻す
   loadStage(stageName);
   resetGame();
   if (builtStage === 'airport') airportCrewRebuild();
@@ -43185,13 +43518,13 @@ function startGame() {
   else if (builtStage === 'frSea') { spawnSecretary(); spawnSec2(); spawnFumi(); spawnSysop(); for (const m of medics.blue) spawnMedic('blue', m); }   // フランス人形編 第一幕：秘書課と救護班は殿の船に（西園寺は自分の船の船長）
   else if (builtStage === 'ukPrincess' || builtStage === 'ukLanding') { spawnSecretary(); spawnSec2(); spawnFumi(); spawnSysop(); for (const R of runners) spawnRunner(R); }   // 第四幕：秘書課は本陣に（西園寺は侍大将として前線、救護班は第四幕が置く）
   else if (CAMP_OWN.includes(builtStage)) { /* 第二幕：段ごとに campStart が置く */ }
-  else if (builtStage !== 'trench' && builtStage !== 'island' && builtStage !== 'ukMeet' && builtStage !== 'ukNight' && builtStage !== 'ukParty' && builtStage !== 'ks2Feast' && builtStage !== 'palace' && builtStage !== 'tenhou' && builtStage !== 'kaigi' && builtStage !== 'sendai' && builtStage !== 'amazon' && builtStage !== 'kessen2' && builtStage !== 'sangaku' && builtStage !== 'kosui' && builtStage !== 'tessha' && builtStage !== 'heigen' && builtStage !== 'kyoten' && builtStage !== 'frField' && builtStage !== 'hasumi' && builtStage !== 'usRaid' && builtStage !== 'usDrop') {
+  else if (builtStage !== 'trench' && builtStage !== 'island' && builtStage !== 'ukMeet' && builtStage !== 'ukNight' && builtStage !== 'ukParty' && builtStage !== 'ks2Feast' && builtStage !== 'palace' && builtStage !== 'tenhou' && builtStage !== 'kaigi' && builtStage !== 'sendai' && builtStage !== 'amazon' && builtStage !== 'kessen2' && builtStage !== 'sangaku' && builtStage !== 'kosui' && builtStage !== 'tessha' && builtStage !== 'heigen' && builtStage !== 'kyoten' && builtStage !== 'kokonoe' && builtStage !== 'frField' && builtStage !== 'hasumi' && builtStage !== 'usRaid' && builtStage !== 'usDrop') {
     spawnSecretary(); spawnSec2(); spawnOjou(); spawnFumi(); spawnSysop();
     for (const t of ['blue','orange']) if (!(builtStage === 'ukHarbor' && t === 'orange')) for (const m of medics[t]) spawnMedic(t,m);   // 第二幕：英国の救護係は船の上
     for (const A of aides) spawnAide(A);
     for (const R of runners) spawnRunner(R);
   }
-  GUARD.list = []; GUARD.lead = null; wave.n = 1; if (!CAMP_OWN.includes(builtStage) && builtStage !== 'twofront' && builtStage !== 'trench' && builtStage !== 'island' && builtStage !== 'nanban' && builtStage !== 'keiku' && builtStage !== 'ukMeet' && builtStage !== 'ukNight' && builtStage !== 'ukPrincess' && builtStage !== 'ukLanding' && builtStage !== 'ukParty' && builtStage !== 'ks2Feast' && builtStage !== 'frSea' && builtStage !== 'usDuel' && builtStage !== 'fubuki' && !/^ab\d/.test(builtStage) && builtStage !== 'palace' && builtStage !== 'tenhou' && builtStage !== 'kaigi' && builtStage !== 'sendai' && builtStage !== 'amazon' && builtStage !== 'kessen2' && builtStage !== 'sangaku' && builtStage !== 'kosui' && builtStage !== 'tessha' && builtStage !== 'heigen' && builtStage !== 'kyoten' && builtStage !== 'frField' && builtStage !== 'hasumi' && builtStage !== 'usRaid' && builtStage !== 'usDrop') guardFill(1, false);   // 近衛分隊
+  GUARD.list = []; GUARD.lead = null; wave.n = 1; if (!CAMP_OWN.includes(builtStage) && builtStage !== 'twofront' && builtStage !== 'trench' && builtStage !== 'island' && builtStage !== 'nanban' && builtStage !== 'keiku' && builtStage !== 'ukMeet' && builtStage !== 'ukNight' && builtStage !== 'ukPrincess' && builtStage !== 'ukLanding' && builtStage !== 'ukParty' && builtStage !== 'ks2Feast' && builtStage !== 'frSea' && builtStage !== 'usDuel' && builtStage !== 'fubuki' && !/^ab\d/.test(builtStage) && builtStage !== 'palace' && builtStage !== 'tenhou' && builtStage !== 'kaigi' && builtStage !== 'sendai' && builtStage !== 'amazon' && builtStage !== 'kessen2' && builtStage !== 'sangaku' && builtStage !== 'kosui' && builtStage !== 'tessha' && builtStage !== 'heigen' && builtStage !== 'kyoten' && builtStage !== 'kokonoe' && builtStage !== 'frField' && builtStage !== 'hasumi' && builtStage !== 'usRaid' && builtStage !== 'usDrop') guardFill(1, false);   // 近衛分隊
   unlockAudio(); goFullscreen(); resetTouch();
   $('title').style.display = 'none'; $('over').style.display = 'none'; $('pause').style.display = 'none'; document.body.classList.remove('paused');
   $('hud').style.display = 'block';
@@ -43209,7 +43542,7 @@ function startGame() {
   else if (builtStage === 'sangaku') sgkStart();   // 山岳の関所
   else if (builtStage === 'kosui') kosStart();   // 妻娘返らずの湖
   else if (builtStage === 'tessha') tsStart();   // 丘陵の鉄車
-  else if (builtStage === 'heigen') hgStart(); else if (builtStage === 'kyoten') ktStart(); else if (builtStage === 'hasumi') hsStart();   // 平原の大会戦・拠点争奪・蓮見城
+  else if (builtStage === 'heigen') hgStart(); else if (builtStage === 'kyoten') ktStart(); else if (builtStage === 'kokonoe') kkStart(); else if (builtStage === 'hasumi') hsStart();   // 平原の大会戦・拠点争奪・蓮見城
   else if (builtStage === 'frField') frfStart();   // フランス人形編 第二幕：長弓の野
   else if (builtStage === 'kaigi') kgStart();
   else if (builtStage === 'sendai') sdStart(); else if (builtStage === 'amazon') amStart();   // 仙台 御視察   // 月例総督会議
@@ -43497,7 +43830,7 @@ function updatePlayer(dt) {
     if (keys.Space && player.onGround) { player.vy = PLANE.on ? 2.6 : 5.2; player.onGround = false; player.seated = false; }   // 機内は天井が低い
     player.vy -= 14 * dt; player.yPre = player.pos.y; player.pos.y += player.vy * dt;
   }
-  { const L = MECH.on ? MECH.lim : (CV.on || TH.on ? 420 : FB.on ? 280 : (SGK.on || KOS.on) ? 1100 : KS2.on ? 300 : HG.on ? 300 : FRF.on ? 250 : HS.on ? 260 : AB.on ? 900 : SD.on ? 2100 : AM.on ? 260 : CFG.field); player.pos.x = clamp(player.pos.x, -L, L); player.pos.z = clamp(player.pos.z, -L, L); }   // 空母では大淀まで歩ける
+  { const L = MECH.on ? MECH.lim : (CV.on || TH.on ? 420 : FB.on ? 280 : (SGK.on || KOS.on) ? 1100 : KS2.on ? 300 : (HG.on && KT.kk) ? 700 : HG.on ? 300 : FRF.on ? 250 : HS.on ? 260 : AB.on ? 900 : SD.on ? 2100 : AM.on ? 260 : CFG.field); player.pos.x = clamp(player.pos.x, -L, L); player.pos.z = clamp(player.pos.z, -L, L); }   // 空母では大淀まで歩ける
   for (const c of colliders) {
     if (player.pos.y > 2) continue;
     const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.35;

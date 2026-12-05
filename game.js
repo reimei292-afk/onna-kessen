@@ -8144,7 +8144,7 @@ function hgLeaderLost(U, e) { if (U.st === 'gone' || U.handing) return; U.handin
   if (U.team === 'blue') { showBanner(U.name, '指揮が乱れている'); bannerTimer = 2.5; hgSay('sysop', HG_LN.conf, 1.7); } else hgMobZh(U.x, U.z, HG_ZHM.conf);
   HG.evLog.push([Math.round(HG.t), U.name, '指揮混乱']); }
 function hgHandoff(U) { if (U.st === 'gone') return;
-  const v = (U.vice && isUp(U.vice)) ? U.vice : (U.names || []).find(e => e && e !== U.leadLost && isUp(e));
+  const vs = [U.vice].concat(U.names || []).filter(e => e && e !== U.leadLost && isUp(e)), v = vs.find(e => !e.grRet) || vs[0];   // 手当てに下がっている者より、持ち場にいる者
   if (v) { U.lead = v; if (v.hgK) U.lk = v.hgK; const nm = hgNmOf(v); v.ukTag = v.ks2Title = U.name + ' 指揮 ' + nm;
     if (v.hgK && HG_LN.takeCmd[v.hgK]) hgSay(v.hgK, HG_LN.takeCmd[v.hgK], 1.8);
     else if (U.team === 'blue' && v.hgK) hgSay(v.hgK, HG_LN.takeCmdGen, 1.7);
@@ -8152,7 +8152,7 @@ function hgHandoff(U) { if (U.st === 'gone') return;
     showBanner(U.name, (nm || '副官') + 'が指揮を執る'); bannerTimer = 3; HG.evLog.push([Math.round(HG.t), U.name, '指揮交代', nm]); U.confT = 0; U.handing = 0; return; }
   const T = hgNearestFriend(U); if (T) hgMergeUnit(U, T); else U.handing = 0; }
 function hgNearestFriend(U) { let best = null, bd = 1e9;
-  for (const T of (U.team === 'blue' ? HG.UB : HG.UO)) { if (T === U || T.st === 'gone' || T.st === 'rout' || !hgCapable(T) || !(T.lead && isUp(T.lead))) continue;
+  for (const T of (U.team === 'blue' ? HG.UB : HG.UO)) { if (T === U || T.st === 'gone' || T.st === 'rout' || T.grRet || !hgCapable(T) || !(T.lead && isUp(T.lead))) continue;   /* 手当てに下がる隊には入らない */
     const d = Math.hypot(T.x - U.x, T.z - U.z) + (T.kind === U.kind ? 0 : 40); if (d < bd) { bd = d; best = T; } } return best; }
 function hgMergeUnit(U, T) { for (const o of U.mem) if (o.alive) { o.U = T; T.mem.push(o); } U.mem = [];
   for (const e of (U.names || []).concat(U.vice ? [U.vice] : [])) if (e && isUp(e)) { e.hgU = T; (T.names || (T.names = [])).push(e); }
@@ -8628,17 +8628,19 @@ function grSteer(e, tx, tz, dt) { const p = e.s.position; let dx = tx - p.x, dz 
   let vx = dx + ax, vz = dz + az; if (vx * dx + vz * dz < 0.15) { vx += dx * 0.6; vz += dz * 0.6; }   // 押し返されて止まらない：少しは目的へ進む
   const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl; if (!isFinite(vx) || !isFinite(vz)) { e.moving = false; return false; }
   hgGo(e, p.x + vx * 6, p.z + vz * 6, e.hgRide ? 8.5 : 5.2, dt); return false; }   // 馬なら騎馬の速さ、歩きなら走る速さ
+function grUnitOk(e, R) { const U = e.hgU; if (!U || U.grRet !== R || HG.t - R.tA > 75) return true;   // ついて来た隊も手当てが済むまで待つ（長くても75秒）
+  const L = U.mem.filter(o => o.alive && !o.real); if (!L.length) return true; return L.reduce((a, o) => a + o.hp, 0) / L.length >= 4.2; }
 function grTick(e, dt) {
   if (!grIsGen(e) || !isUp(e)) { if (e && e.grRet) e.grRet = null; return false; }
   let R = e.grRet;
   if (!R) { if (!(e.hp <= e.hpMax * 0.5) || (KT.on && KT.ph !== 'battle') || HG.done) return false;
     R = e.grRet = Object.assign(grPick(e), { ph: 'go', t0: HG.t, reT: 3 }); (HG.grLog = HG.grLog || []).push([Math.round(HG.t), e.ks2Title || '', e.team, R.kind, R.B ? R.B.label : null, +e.hp.toFixed(1)]);
     const U = e.hgU, role = grRole(e); R.role = role;
-    // 隊がついて行くのは、大将・隊長が退くときだけ。元気な副官（名のある者）が残っていれば、その者が隊を率いて持ち場に残る。
+    // 隊がついて行くのは、大将・隊長が退くときだけ。大将の隊はいつも大将について行く。隊長のときは、元気な副官（名のある者）が残っていれば、その者が隊を率いて持ち場に残る。
     // 片方の軍の野戦の隊がいっぺんに抜けないよう、一度に退く隊は野戦の隊の三分の一まで（それを超えたら隊長だけ下がる）
     if (U && U.st !== 'gone' && role !== 'vice') { const dep = [U.vice].concat(U.names || []).find(x => x && x !== e && isUp(x) && x.hp > x.hpMax * 0.5 && !x.grRet);
       const L = U.team === 'blue' ? HG.UB : HG.UO, field = L.filter(V => V.st !== 'gone' && V.role !== 'gar' && V.role !== 'hq').length, away = L.filter(V => grValid(V)).length;
-      if (dep) { R.dep = dep; HG.grLog.push([Math.round(HG.t), U.name, 'deputy leads', dep.ks2Title || '']); }
+      if (dep && role !== 'gen') { R.dep = dep; HG.grLog.push([Math.round(HG.t), U.name, 'deputy leads', dep.ks2Title || '']); }
       else if (role === 'gen' || U.role === 'hq' || away < Math.max(1, Math.floor(field / 3))) { U.grRet = R; U.grGen = e; if (U.grTx0 == null) { U.grTx0 = U.tx; U.grTz0 = U.tz; } }
       else HG.grLog.push([Math.round(HG.t), U.name, 'cap: unit stays']); }
     grSay(e, R); }
@@ -8650,7 +8652,7 @@ function grTick(e, dt) {
   // 手当て：二分ほどで空から満ちる速さ。九割まで治り、20 秒以上休んだら隊へ戻る
   e.moving = false; e.hp = Math.min(e.hpMax, e.hp + e.hpMax / 120 * dt);
   if ((R.reT -= dt) <= 0) { R.reT = 2; if ((R.B && R.B.team !== e.team) || grFoes(e.s.position.x, e.s.position.z, e.team, 18).length >= 6) { Object.assign(R, grPick(e), { ph: 'go' }); return true; } }
-  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20) { e.grRet = null; const U = e.hgU; if (U && U.grRet === R) { U.grRet = null; U.grGen = null; U.thT = 0; if ((U.role === 'hq' || U.kind === 'hq') && U.grTx0 != null) { U.tx = U.grTx0; U.tz = U.grTz0; U.st = 'march'; } U.grTx0 = U.grTz0 = null; }   /* 本陣の隊は元の場所へ戻る */ HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
+  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20 && grUnitOk(e, R)) { e.grRet = null; const U = e.hgU; if (U && U.grRet === R) { U.grRet = null; U.grGen = null; U.thT = 0; if ((U.role === 'hq' || U.kind === 'hq') && U.grTx0 != null) { U.tx = U.grTx0; U.tz = U.grTz0; U.st = 'march'; } U.grTx0 = U.grTz0 = null; }   /* 本陣の隊は元の場所へ戻る */ HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
   return true;
 }
 // 退く大将の隊：同じ場所へ向かい、着いたら大将のまわりで守りを固める。拠点（なければ本陣の後ろ）で、敵が近くにいなければ群れの兵も手当てを受ける（九重谷の休む決まりと同じ速さ）

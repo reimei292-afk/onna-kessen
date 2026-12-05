@@ -7575,7 +7575,7 @@ function kkStart() {
   M.base = P6; M.st = 'hold'; M.fm = 'hou'; if (!isFinite(M.fx)) M.fx = 0; if (!isFinite(M.fz)) M.fz = -1; KT.murU = M; for (const o of M.mem) o.mur = true; hgSlotAll(M);
   { const e = ks2Mk(P6.x + 8, P6.z + 14, 'mob', 'orange', ks2Gid('midori'), { name: '村瀬 碧', pers: '好戦的', cm: 164, vv: 1 });
     if (e) { e.hg = true; e.hgU = M; e.hgK = 'midori'; e.hgOff = [0, 4]; e.ks2Named = 'midori'; e.ks2Vk = 'midori'; e.kkMurLead = true; e.kkTag = e.ks2Title = e.ukTag = '寝返り隊 隊長 村瀬'; e.hp = e.hpMax = 5; HG.real.push(e);
-      const q = { team: 'orange', U: M, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, mur: true, hx: 0, hz: -1, hold: 0 }; e.hgO = q; HG.nm.push(q); M.lead = e; KT.mur = e; } }
+      const q = { team: 'orange', U: M, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, mur: true, hx: 0, hz: -1, hold: 0 }; e.kkNm = q; HG.nm.push(q);   /* hgO は付けない：hgO があると群れの者の頭脳（隊列の枠）で動き、枠が無いので位置が NaN になっていた */ M.lead = e; KT.mur = e; } }
   // 開場：上陸した浜、北（谷の奥）を向く
   player.pos.set(jx + 4, ktH(jx + 4, jz + 18), jz + 18); player.yaw = Math.PI; player.pitch = 0.05; if (player.vel) player.vel.set(0, 0, 0); player.terrOk = null;
   showBanner('九重谷', '奪われた谷を、海から取り返す'); bannerTimer = 4.5;
@@ -7689,7 +7689,7 @@ function kkMurTick() {
   for (const e of HG.rl.slice()) if (e.hgO && e.hgO.mur && isUp(e)) { hgDemote(e); const i = HG.rl.indexOf(e); if (i >= 0) HG.rl.splice(i, 1); }
   if (M) { const io = HG.UO.indexOf(M); if (io >= 0) HG.UO.splice(io, 1); HG.UB.push(M); M.team = 'blue'; M.fz = 1; M.name = '潜入隊（村瀬隊）'; if (M.flag && M.flag.parent) M.flag.parent.remove(M.flag); M.flag = hgFlag('blue');
     for (const o of M.mem) { if (o.team === 'orange') { o.team = 'blue'; const k = HG.O.indexOf(o); if (k >= 0) HG.O.splice(k, 1); HG.B.push(o); } } }
-  const e = KT.mur; if (e) { e.team = 'blue'; e.ks2Cn = false; if (e.fg && e.fg.material) e.fg.material.color.setHex(0x5ab0ff); e.kkTag = e.ks2Title = e.ukTag = '潜入隊 隊長 村瀬女爵'; if (e.hgO) e.hgO.team = 'blue'; if (isUp(e)) HG.by.midori = e; }
+  const e = KT.mur; if (e) { e.team = 'blue'; e.ks2Cn = false; if (e.fg && e.fg.material) e.fg.material.color.setHex(0x5ab0ff); e.kkTag = e.ks2Title = e.ukTag = '潜入隊 隊長 村瀬女爵'; if (e.kkNm) e.kkNm.team = 'blue'; if (isUp(e)) HG.by.midori = e; }
   // 旗を揚げ直す：関所はこちらのもの。中国の守りは退く
   const g = B.gar; if (g && g.team === 'orange' && g.st !== 'gone') { g.role = 'det'; g.kind = 'inf'; g.base = null; g.chief = null; const H = kkNearOwn('orange', B); if (H) ktOrder(g, 'go', H.x, H.z, { B: H }); }
   ktSetFlag(B, 'blue'); B.gar = null; if (M && live.length) { M.role = 'gar'; M.kind = 'gar'; M.base = B; B.gar = M; M.chief = null; kkChief(M); hgSlotAll(M); }
@@ -8158,7 +8158,7 @@ function hgCmdText(U) { if (!U) return ''; if (U.mergedTo) return cnForceJp(U.me
 function hgHoverHtml(t, pic) { const U = hgUnitOf(t), dead = t.state === 'down' || (t.hgO && !t.hgO.alive);
   const col = t.team === 'blue' ? '#7cc0ff' : '#ffa040', name = (t.prof && t.prof.name) || (t.hgO && t.hgO.medic ? '医務班' : '') || t.ukTag || '侍女';
   const hp = t.hgO ? t.hgO.hp : t.hp, hpMax = t.hgO ? (t.hgO.hpMax || 5) : (t.hpMax || 5);
-  const kka = (KT.on && KT.kk) ? kkAffil(t) : '', kkr = (KT.on && KT.kk) ? ((t.kkTag && /拠点兵/.test(t.kkTag)) ? '・' + t.kkTag : (ktGarTag(t) ? '・' + ktGarTag(t) : '')) : ((typeof KT !== 'undefined' && KT.on && ktGarTag(t)) ? '・' + ktGarTag(t) : '');
+  const kka = (KT.on && KT.kk) ? kkAffil(t) : '', kkr = (KT.on && KT.kk) ? ((t.kkTag && /拠点兵/.test(t.kkTag)) ? '・' + t.kkTag : '') : ((typeof KT !== 'undefined' && KT.on && ktGarTag(t)) ? '・' + ktGarTag(t) : '');
   return (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${col}">${hgCmdText(U)}${kkr}</u><b>${name}</b>` + (kka ? `<span>${kka}</span>` : '') + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, (hp || 0) / (hpMax || 5) * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`); }
 function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.prof = p.team === 'orange' && !p.mur ? { name: ks2Name('cn'), pers: '冷静', cm: 158, vv: 1 } : makeProfile();
   const pr = p.prof;
@@ -46741,7 +46741,7 @@ function svApply(S) {
     for (const k in S.HG) HG[k] = svDec(S.HG[k], R);
     if (S.kt && S.KT) { for (const k in S.KT) KT[k] = svDec(S.KT[k], R);
       for (const b of S.bases) { const B = KT.bases.find(x => x.id === b.id); if (!B) continue; ktSetFlag(B, b.team); B.capT = b.capT; B.helpT = b.helpT; B.yellT = b.yellT; B.gar = b.gar >= 0 ? U[b.gar] : null; B.occT = b.occT || 0; B.occW = b.occW || null; B.fallT = b.fallT || 0; B.resPend = b.resPend >= 0 ? U[b.resPend] : null; if (KT.ph === 'battle' && KT.flagG) KT.flagG.visible = false; } }
-    if (KT.on && KT.kk && KT.murRev && KT.mur) { const e = KT.mur; e.team = 'blue'; e.ks2Cn = false; if (e.fg && e.fg.material) e.fg.material.color.setHex(0x5ab0ff); e.kkTag = e.ks2Title = e.ukTag = '潜入隊 隊長 村瀬女爵'; e.tagKey = null; if (e.hgO) e.hgO.team = 'blue'; if (isUp(e)) HG.by.midori = e; }   // 九重谷：村瀬の寝返りが明かされた後
+    if (KT.on && KT.kk && KT.murRev && KT.mur) { const e = KT.mur; e.team = 'blue'; e.ks2Cn = false; if (e.fg && e.fg.material) e.fg.material.color.setHex(0x5ab0ff); e.kkTag = e.ks2Title = e.ukTag = '潜入隊 隊長 村瀬女爵'; e.tagKey = null; if (e.kkNm) e.kkNm.team = 'blue'; if (isUp(e)) HG.by.midori = e; }   // 九重谷：村瀬の寝返りが明かされた後
     if (S.cmd && E.get(S.cmd)) HG.cmd = E.get(S.cmd); if (S.gen && E.get(S.gen)) KT.gen = E.get(S.gen);
     { const pal = svPal(); if (S.pal && pal) { for (const k in S.pal) pal[k] = svDec(S.pal[k], R); pal.car = (pal.car || []).filter(Boolean); if (pal.g) { pal.g.position.set(pal.x, hgGY(pal.x, pal.z), pal.z); pal.g.rotation.y = pal.yaw || 0; } const e = HG.by && HG.by.sanjo; if (e && !pal.ride) { e.passive = false; e.hgPal = false; } } }
     // 6) 殿

@@ -8111,7 +8111,7 @@ function hgHoverHtml(t, pic) { const U = hgUnitOf(t), dead = t.state === 'down' 
   const hp = t.hgO ? t.hgO.hp : t.hp, hpMax = t.hgO ? (t.hgO.hpMax || 5) : (t.hpMax || 5);
   const kka = (KT.on && KT.kk) ? kkAffil(t) : '', kkr = (KT.on && KT.kk && t.kkTag && /拠点兵/.test(t.kkTag)) ? '・' + t.kkTag : '';
   return (pic ? `<img src="${pic}" alt="">` : '') + `<u style="color:${col}">${hgCmdText(U)}${kkr}</u><b>${name}</b>` + (kka ? `<span>${kka}</span>` : '') + (dead ? '<em>倒れた</em>' : `<i style="width:${Math.max(0, (hp || 0) / (hpMax || 5) * 100)}%;background:${t.team === 'blue' ? '#5ab0ff' : '#ffb040'}"></i>`); }
-function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.prof = p.team === 'orange' ? { name: ks2Name('cn'), pers: '冷静', cm: 158, vv: 1 } : makeProfile();
+function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.prof = p.team === 'orange' && !p.mur ? { name: ks2Name('cn'), pers: '冷静', cm: 158, vv: 1 } : makeProfile();
   const pr = p.prof;
   return { hgFake: 1, hgO: p, hgU: p.U, state: p.alive ? 'idle' : 'down', team: p.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: p.arch ? 'archer' : 'mob', hp: p.hp, hpMax: p.hpMax || 5, figH: p.ride ? 2.4 : 1.65, s: { position: new V3(p.x, 0, p.z) }, baseY: 0, crouch: 0, ukTag: p.medic ? '医務班 ' + pr.name : undefined }; }
 function hgPickLive(o, rayDir, bt) { if (!HG.on || !HG.px) return null;
@@ -8527,7 +8527,7 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
 // ---- 近くの者：本物の NPC（絵と同じ娘・同じ場所で入れ替わる） ----
 function hgPromote(o) { const U = o.U, e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, undefined); if (!e) return null;
   e.hg = true; e.hgO = o; e.hgU = U; e.hp = Math.max(1, o.hp); e.hpMax = Math.max(e.hp, o.hpMax || 5); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
-  if (o.team === 'orange' && !o.mur) e.ks2Cn = true; if (o.prof) { e.prof = o.prof; e.P = PERS[o.prof.pers] || e.P; } else { if (o.team === 'orange') e.prof.name = ks2Name('cn'); o.prof = e.prof; }
+  if (o.team === 'orange' && !o.mur) e.ks2Cn = true; if (o.prof) { e.prof = o.prof; e.P = PERS[o.prof.pers] || e.P; } else { if (o.team === 'orange' && !o.mur) e.prof.name = ks2Name('cn'); o.prof = e.prof; }
   if (o.arch) { e.kind = 'archer'; e.ammo = 99; } else if (o.w === 'spear') { e.yari = true; makeYari(e); }
   else { e.hgW = o.w; if (o.w === 'dao') e.nagi = true; if (o.w === 'shield') { e.sgkShield = true; const m = ks2ShMesh(true); m.position.set(0, 0.66, 0.42); e.s.add(m); } if (o.w === 'boom') { const m = hgBmMesh(); m.scale.setScalar(1.5); m.rotation.set(-1.3, 0, 0.4); m.position.set(0.3, 1.05, 0.22); e.s.add(m); } }   // 大刀（写真の薙刀）・投げナイフ・ブーメラン・盾
   o.real = e; if (typeof hgStkToReal === 'function') hgStkToReal(o, e); HG.rl.push(e); if (KT.on && KT.kk) kkTagOf(e); return e; }
@@ -39696,8 +39696,8 @@ let targetShown = null, targetHold = 0;
 //  倒れた群れの体（絵）にも照準で詳細を出す：倒れた位置だけの軽い格子から、照準の地面の点に近い一人を探す（体は重ねて描かない）
 function hgPickBody(c, d) { if (!HG.dg || d.y > -0.02) return null; let g = hgGY(c.x, c.z), t = (0.25 + g - c.y) / d.y; for (let k = 0; k < 3 && t > 0; k++) { g = hgGY(c.x + d.x * t, c.z + d.z * t); t = (0.25 + g - c.y) / d.y; } if (t <= 0 || t > 60) return null; const x = c.x + d.x * t, z = c.z + d.z * t, cx = Math.floor(x / 4), cz = Math.floor(z / 4); let best = null, bd = 1.0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = HG.dg.get((cx + i + 1000) * 2000 + cz + j + 1000); if (L) for (const o of L) { const q = Math.hypot(o.x - x, o.z - z); if (q < bd) { bd = q; best = o; } } }
-  if (!best) return null; if (!best.fake) { const G = GIRLS[best.gid], pr = best.prof || makeProfile(); if (!best.prof && best.team === 'orange') pr.name = ks2Name('cn'); best.prof = pr;
-    best.fake = { state: 'down', team: best.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: best.arch ? 'archer' : 'mob', hp: 0, hpMax: 1, figH: (pr.cm || 160) / 100, s: { position: new V3(best.x, 0, best.z) }, baseY: 0, crouch: 0 }; }
+  if (!best) return null; if (!best.fake) { const G = GIRLS[best.gid], pr = best.prof || makeProfile(); if (!best.prof && best.team === 'orange' && !best.mur) pr.name = ks2Name('cn'); best.prof = pr;
+    best.fake = { hgO: best, hgU: best.U, state: 'down', team: best.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: best.arch ? 'archer' : 'mob', hp: 0, hpMax: 1, figH: (pr.cm || 160) / 100, s: { position: new V3(best.x, 0, best.z) }, baseY: 0, crouch: 0 }; }
   return best.fake; }
 function pickTarget() {
   camera.getWorldDirection(rayDir);

@@ -7108,7 +7108,8 @@ function ktUnits(dt) {
     if (U.role === 'det' && U.ord && U.ord.B && U.ord.B.team === U.team && Math.hypot(U.ord.B.x - U.x, U.ord.B.z - U.z) < U.ord.B.r + 4) { ktDetArrive(U, U.ord.B); if (U.st === 'gone') continue; }   // 援軍：味方の拠点に着いたら守備に加わる（戦いの最中でも）
     const FM = HG_FM[U.fm] || HG_FM.yoko, spm = ((U.sp || 1.1) / 1.1) * FM.sp, O = U.ord;
     U.aim = null; let F = null;
-    if (U.role === 'gar' && U.base) {
+    if (grValid(U)) { const R = U.grRet, d = Math.hypot(R.x - U.x, R.z - U.z); U.tx = R.x; U.tz = R.z; U.st = d > 10 ? 'march' : 'hold'; }   // 退く大将について行く（拠点・本陣の後ろで固まる）
+    else if (U.role === 'gar' && U.base) {
       const B = U.base; F = ktFoe(U, B.r + 30);
       if (F && Math.hypot(F.x - B.x, F.z - B.z) < B.r + 16) { const d = Math.hypot(F.x - U.x, F.z - U.z) || 1; U.st = 'fight'; U.fd = d; const k = Math.min(d - 3, 6); U.tx = U.x + (F.x - U.x) / d * k; U.tz = U.z + (F.z - U.z) / d * k; const r = Math.hypot(U.tx - B.x, U.tz - B.z); if (r > B.r + 2) { U.tx = B.x + (U.tx - B.x) / r * (B.r + 2); U.tz = B.z + (U.tz - B.z) / r * (B.r + 2); } }
       else { U.st = 'hold'; U.tx = B.x; U.tz = B.z; }
@@ -8495,6 +8496,7 @@ function hgUnits(dt) { const all = [...HG.UB, ...HG.UO];
     const F = hgFoeU(U); U.F = F; const FM = HG_FM[U.fm] || HG_FM.yoko; U.aim = null;
     let S = null; if (U.team === 'blue' && U.st !== 'rout' && !(U.path && U.path.length) && (U.af >= 0.5 || U.sup) && HG.t >= Math.min(U.goT, U.sup ? 0 : 1e9) && !(F && Math.hypot(F.x - U.x, F.z - U.z) < 18)) { S = U.sup && hgCapable(U.sup) && U.sup.st === 'fight' ? U.sup : hgSupPick(U); U.sup = S; }
     if (U.st === 'rout' || U.st === 'fall' || U.st === 'regroup') { }
+    else if (grValid(U)) { const R = U.grRet, d = Math.hypot(R.x - U.x, R.z - U.z); U.tx = R.x; U.tz = R.z; U.st = d > 10 ? 'march' : 'hold'; }   // 退く大将について行く
     else if (U.path && U.path.length) { U.st = 'march'; const [px, pz] = U.path[0]; U.tx = px; U.tz = pz; if (Math.hypot(px - U.x, pz - U.z) < 6) { U.path.shift(); if (!U.path.length) { U.st = 'adv'; U.arrT = HG.t; if (U.onArr) U.onArr(U); } } }
     else if (U.kind === 'hq' && !HG.hqGo) { U.tx = U.hx0; U.tz = U.hz0; U.st = 'hold'; }
     else if (S) { const sF = S.F, lx = S.fz, lz = -S.fx, sd = Math.sign((U.x - S.x) * lx + (U.z - S.z) * lz) || 1; U.tx = S.x - S.fx * 24 + lx * sd * 12; U.tz = S.z - S.fz * 24 + lz * sd * 12; U.st = 'support'; if (sF) U.aim = { x: sF.x, z: sF.z };
@@ -8605,6 +8607,7 @@ function hgLod(dt) { if ((HG.lodT -= dt) > 0) return; HG.lodT = 0.25; const pp =
 //      いちばん近い味方の補給拠点へ退く（敵の多い拠点は避ける）。無ければ自軍の本陣（すでに本陣なら、さらに後ろ）へ。
 //      着いたら手当てを受けて少しずつ治り、九割まで戻ったら隊へ戻る。拠点を取られたり敵が迫ったら、また退く。殿は対象外 ----
 const GR_ST = { heigen: 1, kyoten: 1, kokonoe: 1 };
+function grValid(U) { if (!U.grRet) return false; if (U.grGen && isUp(U.grGen) && U.grGen.grRet === U.grRet) return true; U.grRet = null; U.grGen = null; return false; }   // 大将が倒れたり治って戻ったら、隊はふだんの動きに戻る
 function grIsGen(e) { if (!e || typeof builtStage === 'undefined' || !GR_ST[builtStage] || !HG.on) return false; if (e === HG.cmd || (KT.on && e === KT.gen)) return true; return e.hgK === 'ojou'; }
 function grFoes(x, z, team, r) { const out = [], M = HG.grid, t = team === 'blue' ? 1 : 0, cx = Math.floor(x / 8), cz = Math.floor(z / 8), n = Math.ceil(r / 8); if (!M) return out;
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + t); if (L) for (const o of L) if (o.alive && o.team !== team && Math.abs(o.x - x) < r && Math.abs(o.z - z) < r) out.push(o); } return out; }
@@ -8644,9 +8647,8 @@ function grTick(e, dt) {
 // 退く大将の隊：同じ場所へ向かい、着いたら大将のまわりで守りを固める。拠点（なければ本陣の後ろ）で、敵が近くにいなければ群れの兵も手当てを受ける（九重谷の休む決まりと同じ速さ）
 const GR_LN = { ojouHub: '一度、下がりますわ。救護所で整えましょう。', ojouRear: '西園寺隊、いったん下がりますわ。隊列を崩さずに、本隊のほうへ', cnHub: ['后撤，回营整顿！', '退け、陣で立て直せ！'], cnRear: ['撤到后面，重新整队！', '後ろへ下がって、組み直す！'] };
 function grUnit(e, R, dt) { const U = e.hgU; if (!U || U.st === 'gone' || U.grRet !== R) return;
-  const p = e.s.position; U.tx = R.x; U.tz = R.z; U.ord = null; U.aid = null; U.sup = null; U.path = null;
-  if (R.ph === 'go') { if (U.st !== 'rout') U.st = 'march'; const dx = p.x - U.x, dz = p.z - U.z, l = Math.hypot(dx, dz); if (l > 1) { U.fx = dx / l; U.fz = dz / l; } return; }
-  if (U.st !== 'rout') U.st = 'hold';
+  U.ord = null; U.aid = null; U.sup = null; U.path = null;   // 進み方は ktUnits／hgUnits の「大将について行く」で
+  if (R.ph === 'go') return;
   if ((U.grHT = (U.grHT || 0) - dt) > 0) return; U.grHT = 1;
   if (grFoes(R.x, R.z, U.team, 30).length) return;   // 拠点のそばに敵がいれば手当てできない
   const hl = typeof chUnit === 'function' ? chUnit(U).hl : 1; let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5 && Math.hypot(o.x - R.x, o.z - R.z) < 40) {   /* 拠点に着いた者から */ o.hp = Math.min(5, o.hp + 0.8 * hl); o.ktFt = 0; n++; }

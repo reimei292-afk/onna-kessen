@@ -7715,7 +7715,7 @@ function kkTagOf(e) { const o = e.hgO, U = o && o.U; let t = null;
   if (e.kkTag !== t) { e.kkTag = t; e.tagKey = null; } }
 function kkAffil(t) { const o = t.hgO; if (!(o && o.mur) && !t.kkMurLead) return ''; return KT.murRev ? '所属：殿の軍（情報室より潜入）' : '所属：中国軍（寝返り）'; }
 // 地図（右上）：拠点の色と殿の位置
-function kkMap() { let c = $('kkMap'); if (!c) { c = document.createElement('canvas'); c.id = 'kkMap'; c.width = 150; c.height = 270; c.style.cssText = 'position:fixed;z-index:35;left:auto;right:8px;top:64px;width:120px;height:216px;background:rgba(12,10,8,.55);border-radius:6px;pointer-events:none'; document.body.appendChild(c); } c.style.display = 'block'; return c; }
+function kkMap() { document.documentElement.classList.add('kk'); let c = $('kkMap'); if (!c) { c = document.createElement('canvas'); c.id = 'kkMap'; c.width = 150; c.height = 270; c.style.cssText = 'position:fixed;z-index:35;left:auto;right:8px;top:64px;width:120px;height:216px;background:rgba(12,10,8,.55);border-radius:6px;pointer-events:none'; document.body.appendChild(c); } c.style.display = 'block'; return c; }
 function kkMapTick() {
   if ((KT.mapT = (KT.mapT || 0) - 1) > 0) return; KT.mapT = 12;
   const c = kkMap(), g = c.getContext('2d'), W = c.width, H = c.height, s = H / 1240, X = x => W / 2 - x * s, Y = z => H / 2 - z * s;
@@ -8581,7 +8581,8 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
   const chI = chInd(e); if (chI.tend && U.st !== 'rout') { const q = e.chP || (e.chP = { team: e.team, alive: true, hold: 0, hp: 5, hpMax: 5 }); q.x = p.x; q.z = p.z; const T = chTendTick(e, q, dt, false); if (T) { if (T.go) hgGo(e, T.x, T.z, 2.6, dt); else { e.moving = false; e.faceWant = Math.atan2(T.x - p.x, T.z - p.z); } return true; } }   // 九条：傷ついた味方のもとへ
   const fo = chI.front && U.st === 'fight' && U.F ? (chI.front > 0 ? chI.front * 32 : chI.front * 24) : 0;   // 久遠・氷室・白石は前列のすぐ後ろまで。前列より前へは出さない
   const [ox, oz0] = e.hgOff || [0, 0], oz = (chI.front > 0 ? Math.min(-3, oz0 + fo) : oz0 + fo), rx = U.fz, rz = -U.fx; if (!isFinite(U.x + rx * ox + U.fx * oz) || !isFinite(U.z + rz * ox + U.fz * oz)) { e.moving = false; return true; }   // 隊の向きがまだ無い：位置を NaN にしない
-  hgGo(e, U.x + rx * ox + U.fx * oz, U.z + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
+  const gb = typeof KT !== 'undefined' && KT.on && U.role === 'gar' && U.base ? U.base : null, ax = gb ? gb.x : U.x, az = gb ? gb.z : U.z;   // 拠点の守備を率いる者（村瀬など）は拠点に付く。隊の中心が戦いで流れても離れない
+  hgGo(e, ax + rx * ox + U.fx * oz, az + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
 // ---- 近くの者：本物の NPC（絵と同じ娘・同じ場所で入れ替わる） ----
 function hgPromote(o) { const U = o.U, e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, undefined); if (!e) return null;
   e.hg = true; e.hgO = o; e.hgU = U; e.hp = Math.max(1, o.hp); e.hpMax = Math.max(e.hp, o.hpMax || 5); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
@@ -34269,6 +34270,7 @@ function kfEnding() {
 if (TEST) window.__kf = { KF, KF_D, key: () => kfKey(), near: () => u7Near(), mix: () => kfMix(), close: () => kfClose(), playX: (t, i) => kfPlayX(t, i), ask: (k, i) => kfAsk(UK7.vip['kf_' + k], i), vip: () => UK7.vip, dlg: () => !!UK.dlg, skip: () => ukDlgSkip(), pick: i => ukPick(i) };
 
 function loadStage(name) {
+  document.documentElement.classList.remove('kk');   // 九重谷の地図を出している間だけ丸い地図を隠す
   if (name !== 'beach') player.god = false; ISLAND.on = name === 'island';
   AIRPORT.on=false;AIRPORT.towerGuards=[];AIRPORT.fieldAllies=[];AIRPORT.drops=[];AIRPORT.gun=null;AIRPORT.tracer=null;
   const am = MODE_STAGES.includes(name) && stageModes[name] === 'atk';

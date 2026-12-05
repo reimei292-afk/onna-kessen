@@ -2375,7 +2375,7 @@ const Sfx = {
   FLUTE_MEL: [[7, 1], [7, .5], [9, .5], [7, 1], [5, 1], [2, 1], [0, 1], [2, 2], [5, 1], [7, 1], [9, 1], [12, 1], [9, 2], [7, 2],
               [12, 1], [12, .5], [14, .5], [12, 1], [9, 1], [7, 1], [9, .5], [7, .5], [5, 1], [2, 1], [0, 1], [2, 1], [5, 1], [7, 1], [5, 2], [null, 2]],
   fluteNote(f, t, dur, vel) {
-    return;   // 笛の音楽は廃止（BGM は下の BGM 表で差し替える）
+    return;   // 笛の音楽は廃止（BGM は BGM 表で差し替える）
     const c = this.ctx, F = this.fl;
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f;
     const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2; const g2 = c.createGain(); g2.gain.value = 0.12;
@@ -8819,7 +8819,7 @@ const Voice = {
 };
 if (Voice.ok) { Voice.pick(); speechSynthesis.onvoiceschanged = () => Voice.pick(); }
 // ---- 誰が話しているか：話している娘が撃たれたら、その娘の声・字幕をすぐ止める ----
-const FLUTE_LVL = 0.5, FLUTE_DUCK = 0.5;
+const FLUTE_LVL = 0.5, FLUTE_DUCK = 0.5;   // 笛の音量（v7：-6dB）と、声の間のさらに -6dB
 // ---- BGM の枠：場面（ステージ名）ごとに 1 曲。null なら無音。曲ができたらファイル名を入れるだけ（assets/bgm/ に置く） ----
 //  城攻め・城守り（fort / castle / hasumi / yamajiro）＝bgm2 をずっと。大平原・拠点争奪の野・九重谷＝bgm3、味方が敵の 3 倍以上になったら bgm1 に 2 秒でつなぎ替え（戻さない）
 const BGM = { opening: null, battle: null, victory: null, defeat: null, heigen: 'bgm3.mp3', kyoten: 'bgm3.mp3', kokonoe: 'bgm3.mp3', hasumi: 'bgm2.mp3', frField: null, castle: 'bgm2.mp3', fort: 'bgm2.mp3', yamajiro: 'bgm2.mp3', beach: null, plains: null, snow: null, mtn: null, palace: null, tenhou: null, default: null };
@@ -34422,7 +34422,7 @@ function synthWalk(g) {
   } catch (err) { return null; }
   return { key: 'walk_side', seq: [0, 1, 2, 3, 4, 5], n: 6, steps: 2, contact: 0, frs };
 }
-const ASSET_V = '20261205e';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
+const ASSET_V = '20261205f';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
 function loadFrames(done) {
   const meta = window.FRAME_META || {}, data = window.FRAME_DATA || {};
   const useFiles = /^https?:/.test(location.protocol), loader = new THREE.TextureLoader();

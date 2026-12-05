@@ -6659,7 +6659,7 @@ function ktStart() {
   KT.on = true; HG.on = true; hgReset(); hgLook(); ktLook(); ktClear();
   HG.cap = 4200; CFG.maxBodies = Math.max(CFG.maxBodies || 0, 5000);
   HG.lkB = hgLooks('blue'); HG.lkO = hgLooks('orange'); HG.W = hgWeapons(HG.cap, 80);
-  KT.res = null; KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0;
+  KT.kkSetup = false; KT.res = null; KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0;
   // —— 拠点 —— 日本 9（本陣＋8）、中国 10（本陣＋9）。位置は地面の道・踏み固めと同じ KT_CAMPS
   for (const C of KT_CAMPS) ktMkCamp(C[0], C[1], C[2], C[3], !!C[4], C[5], C[6]);
   const mixBal = { sh: 0.22, sp: 0.43, ng: 0.15, bow: 0.20 };

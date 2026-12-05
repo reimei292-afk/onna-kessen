@@ -7016,7 +7016,7 @@ function ktWounded(dt) {
       let B = o.ktW; if (B.team !== o.team) { B = o.ktW = ktMed(o.team, o.x, o.z); if (!B) continue; }
       if (Math.hypot(o.x - B.x - (o.ktWx || 0), o.z - B.z - (o.ktWz || 0)) < 4) {
         o.ktWt = (o.ktWt || 0) + 0.5;
-        if (o.ktWt >= 4) { o.hp = 5; o.ktLt = null; o.ktW = null; o.ktWt = 0; o.gx = null; if (typeof hgClearStuck === 'function') hgClearStuck(o); KT.healed = (KT.healed || 0) + 1;
+        if (o.ktWt >= 4 / chUnit(o.U).hl) { o.hp = 5; o.ktLt = null; o.ktW = null; o.ktWt = 0; o.gx = null; if (typeof hgClearStuck === 'function') hgClearStuck(o); KT.healed = (KT.healed || 0) + 1;
           if (!o.U || o.U.st === 'gone' || !o.U.up) { const G = B.gar && B.gar.st !== 'gone' ? B.gar : (o.team === 'blue' ? HG.UB : HG.UO).find(U => U.role === 'hq'); if (G) { if (o.U) { const i = o.U.mem.indexOf(o); if (i >= 0) o.U.mem.splice(i, 1); } o.U = G; G.mem.push(o); hgSlotAll(G); } } }
         if (o.team === 'blue' && B.hq && HG.by.kujo && (KT.kujoT || 0) < HG.t && Math.hypot(B.x - player.pos.x, B.z - player.pos.z) < 60) { KT.kujoT = HG.t + 60; ktLine('kujo', 'treat', 1.6); }
       }
@@ -7026,7 +7026,7 @@ function ktWounded(dt) {
     if (o.hp > 2 || !o.U || o.U.role === 'hq') continue;
     { const U = o.U;
       if (o.ktLt == null) o.ktLt = o.hp >= 1.5 || Math.random() < 0.5;   // 浅手か深手か（一度だけ決める）
-      if (o.ktLt && U._md > 0 && U._fq < U._md * 3) { o.ktFt = HG.t + 7; U._fq++; continue; }   // 浅手は隊の衛生兵が列の中で手当てする（救護所まで歩かない）
+      if (o.ktLt && U._md > 0 && U._fq < U._md * 3) { o.ktFt = HG.t + 7 / chUnit(U).hl; U._fq++; continue; }   // 浅手は隊の衛生兵が列の中で手当てする（救護所まで歩かない）
       if (U._wN >= Math.max(3, Math.round((U.up || 0) * 0.05))) continue;   // 救護所へ歩く深手は一度に少しずつ（何百人も列をなさない）
       U._wN++; }
     const B = ktMed(o.team, o.x, o.z); if (!B || Math.hypot(B.x - o.x, B.z - o.z) > 260) continue;
@@ -7048,7 +7048,7 @@ function ktConvert(U, toSpear, n) {
   if (k) { hgSlotAll(U); KT.conv = (KT.conv || 0) + k; (KT.convLog = KT.convLog || []).push([Math.round(HG.t), U.name, toSpear ? '弓→槍' : '槍→弓', k]); }
   return k;
 }
-function ktMobCall(U, t) {   // 隊の中の声（分隊長の侍女）。近ければ声、字幕は名のない者なので出さない
+function ktMobCall(U, t) { if (chUnit(U).calm && U.team === 'blue') return;   // 隊の中の声（分隊長の侍女）。近ければ声、字幕は名のない者なので出さない
   const d = Math.hypot(U.x - player.pos.x, U.z - player.pos.z), f = typeof ks2VoiceFile === 'function' ? ks2VoiceFile(t, 'kmob') : null; (KT.callLog = KT.callLog || []).push([Math.round(HG.t), U.name, t, !!f]);
   if (f && VoicePack.ok && d < 70) VoicePack.play(f, Math.min(d, 55), 1.5, 1); if (d < 45) popup(U.name + '「' + t + '」'); }
 function ktMix(U) { let ar = 0, me = 0; for (const o of U.mem) if (o.alive && !o.real && !o.named) { if (o.arch) ar++; else me++; } return { ar, me }; }
@@ -7073,7 +7073,7 @@ function ktUnits(dt) {
     } else {
       F = ktFoe(U, 90); const fd = F ? Math.hypot(F.x - U.x, F.z - U.z) : 1e9;
       const back = O && O.k === 'back', cover = O && O.k === 'cover' && O.V && O.V.st !== 'gone';
-      const fightR = back ? -1 : cover ? 14 : U.reinT > HG.t ? 12 : 24;
+      const CHu = chUnit(U), fightR = back ? -1 : cover ? 14 : (U.reinT > HG.t ? 12 : 24) * chFr(CHu.front);
       if (F && fd < fightR) { const C = ktBody(F), cx = C[0] - U.x, cz = C[1] - U.z, d = Math.hypot(cx, cz) || 1; U.st = 'fight'; U.fd = Math.max(0, d - C[2]); const push = ((U.mor - (F.mor || 50)) / 100) * 0.7 * dt, close = d - C[2] - 3; U.tx = U.x + cx / d * (push * 20 + close); U.tz = U.z + cz / d * (push * 20 + close); }   // 隊の前列を敵の隊の体の手前（槍の届く間合い）で止める：隊どうしが重ならない
       else if (cover) { const V = O.V, VF = V.F || F; const bx = V.team === 'blue' ? 0 : 0, bz = V.team === 'blue' ? -1 : 1; let ax = -V.fx || bx, az = -V.fz || bz; U.tx = V.x + ax * 28; U.tz = V.z + az * 28; U.st = Math.hypot(U.tx - U.x, U.tz - U.z) > 14 ? 'march' : 'support'; if (VF) U.aim = { x: VF.x, z: VF.z }; }
       else if (O && O.k === 'flank' && O.V && O.V.st !== 'gone' && O.V.up > 0) { const T = O.V, A = O.A; let lx = T.fz, lz = -T.fx; const sd = Math.sign((U.x - T.x) * lx + (U.z - T.z) * lz) || 1; U.tx = T.x + lx * sd * 14 - T.fx * 4; U.tz = T.z + lz * sd * 14 - T.fz * 4; if (Math.hypot(U.tx - U.x, U.tz - U.z) < 8) { U.tx = T.x; U.tz = T.z; } U.st = 'march'; }
@@ -7084,8 +7084,8 @@ function ktUnits(dt) {
     U.F = F;
     { const tF = U.aim || F; if (tF && U.st !== 'march' && !((U.role === 'hq' || U.role === 'gar') && U.st !== 'fight')) { const d = Math.hypot(tF.x - U.x, tF.z - U.z) || 1, wx = (tF.x - U.x) / d, wz = (tF.z - U.z) / d, cr = U.fx * wz - U.fz * wx, dot = U.fx * wx + U.fz * wz, ang = Math.atan2(cr, dot), mx = 0.28 * dt, r = clamp(ang, -mx, mx), c = Math.cos(r), s = Math.sin(r); const nfx = U.fx * c - U.fz * s, nfz = U.fx * s + U.fz * c, hh = U.fm === 'hou' ? 0 : Math.ceil(up / Math.max(1, U.cols || 12)) * HG_GAPZ / 2; U.x += (nfx - U.fx) * hh; U.z += (nfz - U.fz) * hh; U.tx += (nfx - U.fx) * hh; U.tz += (nfz - U.fz) * hh; U.fx = nfx; U.fz = nfz; }
       else { const dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz); if (d > 2) { const k = Math.min(1, dt * 0.6); U.fx += (dx / d - U.fx) * k; U.fz += (dz / d - U.fz) * k; const l = Math.hypot(U.fx, U.fz) || 1; U.fx /= l; U.fz /= l; } } }
-    if ((U.cohT = (U.cohT || 0) - dt) <= 0) { U.cohT = 1; let sd = 0, sn = 0; for (let i = 0; i < U.mem.length && sn < 30; i += Math.max(1, (U.mem.length / 30) | 0)) { const o = U.mem[i]; if (!o.alive || o.real || o.ktW) continue; const sl = hgSlot(U, o.slot); sd += Math.hypot(sl[0] - o.x, sl[1] - o.z); sn++; } const av = sn ? sd / sn : 0; U.coh = av; U.lagK = av > 6 ? 0.3 : av > 3.5 ? 0.65 : 1; }   // 列が崩れていたら、隊の先頭は歩みをゆるめて揃うのを待つ
-    { const lk = U.lagK || 1, mFM = FM.sp * (U.kind === 'det' ? 1.5 : 1), dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz), sp = (U.st === 'march' ? 2.15 * mFM * lk : U.st === 'fight' ? ((U.fd || 0) > 4 ? 0.9 : 0.25) : U.st === 'support' ? 1.3 * lk : U.st === 'adv' ? 1.45 * FM.sp * lk : 0.9); if (d > 0.3) { const s = Math.min(d, sp * dt); U.x = clamp(U.x + dx / d * s, -300, 300); U.z = clamp(U.z + dz / d * s, -300, 300); } }
+    if ((U.cohT = (U.cohT || 0) - dt) <= 0) { U.cohT = 1; let sd = 0, sn = 0; for (let i = 0; i < U.mem.length && sn < 30; i += Math.max(1, (U.mem.length / 30) | 0)) { const o = U.mem[i]; if (!o.alive || o.real || o.ktW) continue; const sl = hgSlot(U, o.slot); sd += Math.hypot(sl[0] - o.x, sl[1] - o.z); sn++; } const av = sn ? sd / sn : 0; U.coh = av; const tk = chUnit(U).tight; U.lagK = av > 6 * tk ? 0.3 : av > 3.5 * tk ? 0.65 : 1; }   // 列が崩れていたら、隊の先頭は歩みをゆるめて揃うのを待つ
+    { const lk = U.lagK || 1, mFM = FM.sp * (U.kind === 'det' ? 1.5 : 1), dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz), sp = (U.st === 'march' ? 2.15 * mFM * lk : U.st === 'fight' ? ((U.fd || 0) > 4 ? 0.9 : 0.25) : U.st === 'support' ? 1.3 * lk : U.st === 'adv' ? 1.45 * FM.sp * lk : 0.9) * (U.st === 'march' || U.st === 'adv' ? chUnit(U).spd : 1); if (d > 0.3) { const s = Math.min(d, sp * dt); U.x = clamp(U.x + dx / d * s, -300, 300); U.z = clamp(U.z + dz / d * s, -300, 300); } }
     if ((U.rotT = (U.rotT == null ? 6 : U.rotT) - dt) <= 0 || Math.abs((U._slN || 0) - up) > Math.max(4, up * 0.06)) { U.rotT = U.st === 'fight' ? 22 : 30; U._slN = up; ktSlotAll(U); }   // 列の入れ替えはたまにだけ（毎回並べ直すと全員が歩き回って塊になる）
     if (U.vol && (U.volT = (U.volT == null ? 5 : U.volT) - dt) <= 0) { U.volT = 8; if (U.st !== 'march' && (U.aim || (F && Math.hypot(F.x - U.x, F.z - U.z) < 120))) { for (const o of U.mem) if (o.alive && o.arch && !o.real && !o.ktW) o.cd = rand(0, 0.6); if (U.reg) { hgGong(U); if (Math.random() < 0.4) hgMobZh(U.x, U.z, HG_ZHM.reg); } } }
     if (U.reg && U.st === 'march' && (U.drT = (U.drT || 0) - dt) <= 0) { U.drT = 0.85; hgGong(U, true); }
@@ -7129,7 +7129,7 @@ function ktPressed(U) {   // 苦しんでいる近くの味方の隊
   for (const V of (U.team === 'blue' ? HG.UB : HG.UO)) {
     if (V === U || V.st !== 'fight' || !V.F || !(V.up > 0) || V.role === 'hq') continue;
     const d = Math.hypot(V.x - U.x, V.z - U.z); if (d > 150) continue;
-    const s = (V.F.up || 0) / Math.max(1, V.up) + (1 - V.up / Math.max(1, V.n0 || V.n)); if (s > 1.15 && s > bs) { bs = s; best = V; }
+    const s = (V.F.up || 0) / Math.max(1, V.up) + (1 - V.up / Math.max(1, V.n0 || V.n)); if (s > 1.15 + chUnit(U).prs && s > bs) { bs = s; best = V; }
   }
   return best;
 }
@@ -7143,15 +7143,15 @@ function ktBrain(dt) {
   if (T > 7 && !KT.s1) { KT.s1 = 1; KT.ordT = 0; ktLine('sumi', 'hold', 1.95); ktLater(2.6, () => { KT.ordT = 0; ktLine('omiya', 'push', 1.9); }); ktLater(5.4, () => { KT.ordT = 0; ktLine('sumi', 'ok', 1.9); const U = HG.UB.find(V => V.lk === 'omiya'); if (U) { U.thT = 0; U.freeGo = 1; } }); }
   for (const U of all) {
     if (U.st === 'gone' || U.role === 'gar' || U.role === 'det') continue;
-    if ((U.thT = (U.thT == null ? rand(0, 2) : U.thT) - 0.5) > 0) continue; U.thT = U.lk === 'omiya' ? 2.2 : U.cautious ? 4.5 : 3.2;
+    if ((U.thT = (U.thT == null ? rand(0, 2) : U.thT) - 0.5) > 0) continue; U.thT = (U.lk === 'omiya' ? 2.2 : U.cautious ? 4.5 : 3.2) * chUnit(U).flk;
     if (U.role === 'hq') { ktHqThink(U); continue; }
     const blue = U.team === 'blue', frac = U.up / Math.max(1, U.n0 || U.n), O = U.ord;
     // 後退中：救護所で休んで、また出る
     if (O && O.k === 'back') {   // 後ろで立て直す：隊の全員が手当てを受けて体力が戻る
-      if (O.arr && !(U.F && Math.hypot(U.F.x - U.x, U.F.z - U.z) < 30)) { let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5) { o.hp = Math.min(5, o.hp + 0.7); o.ktFt = 0; if (typeof hgClearStuck === 'function') hgClearStuck(o); n++; } for (const e of HG.real || []) if (e.hgU === U && isUp(e) && e.hp < e.hpMax) e.hp = Math.min(e.hpMax, e.hp + 0.7); KT.sqHeal = (KT.sqHeal || 0) + n; }
-      if (O.arr && HG.t - O.arr > 25 && frac > 0.2) { U.ord = null; U.backed = 0; U.backT = HG.t + 60; U.n0 = U.up; (KT.backLog = KT.backLog || []).push([Math.round(HG.t), U.name, 'ret', U.up]); if (blue) ktMobCall(U, '立て直しました！前へ戻ります！'); } continue; }
+      if (O.arr && !(U.F && Math.hypot(U.F.x - U.x, U.F.z - U.z) < 30)) { let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5) { o.hp = Math.min(5, o.hp + 0.7 * chUnit(U).hl); o.ktFt = 0; if (typeof hgClearStuck === 'function') hgClearStuck(o); n++; } for (const e of HG.real || []) if (e.hgU === U && isUp(e) && e.hp < e.hpMax) e.hp = Math.min(e.hpMax, e.hp + 0.7 * chUnit(U).hl); KT.sqHeal = (KT.sqHeal || 0) + n; }
+      if (O.arr && HG.t - O.arr > 25 * chUnit(U).rg && frac > 0.2) { U.ord = null; U.backed = 0; U.backT = HG.t + 60; U.n0 = U.up; (KT.backLog = KT.backLog || []).push([Math.round(HG.t), U.name, 'ret', U.up]); if (blue) ktMobCall(U, '立て直しました！前へ戻ります！'); } continue; }
     let hpS = 0, hpN = 0; for (const o of U.mem) if (o.alive && !o.real) { hpS += o.hp; hpN++; }
-    if ((frac < 0.55 || (hpN > 10 && hpS / hpN < 3)) && !U.backed && (U.backT || 0) < HG.t) {
+    if ((frac < 0.55 + chUnit(U).ret || (hpN > 10 && hpS / hpN < 3)) && !U.backed && (U.backT || 0) < HG.t) {
       const B = ktMed(U.team, U.x, U.z); if (B) { U.backed = 1; (KT.backLog = KT.backLog || []).push([Math.round(HG.t), U.name, 'back', U.up, +(hpN ? hpS / hpN : 0).toFixed(1)]); if (blue) { ktMobCall(U, '下がれ！立て直すぞ！'); ktLater(2.2, () => ktMobCall(U, '隊列を保って下がって！')); } ktOrder(U, 'back', B.x + rand(-6, 6), B.z + (blue ? -10 : 10), { B });
         if (blue) { const k = ktLk(U, 'back'); if (k) ktLine(k, 'back', 1.85); else ktLine('sumi', 'back', 1.85); } else ktZhO(U, 'back'); continue; }
     }
@@ -7348,7 +7348,56 @@ const HG_FM = { yoko: { n: '横陣', d: '横に厚く並ぶ', atk: 1, def: 1, ar
   loose: { n: '散開', d: '', atk: 1.1, def: 1.1, arr: 0.85, sp: 1 } };
 const HG_CALM = { ojou: 1, fumi: 1, shizuka: 1, sec3: 1, sumi: 1, sysop: 1, kujo: 1 };   // 冷静な隊長の隊は立ち直りが早い
 const HG_CHASE = { reika: 1, omiya: 1, sec2: 1 };   // 追いかけたがる隊長（偽りの退却に乗りやすい）
-const HG_ACCEPT = { reika: 1, fumi: 1, sec2: 1, omiya: 0.5 };
+const HG_ACCEPT = { reika: 1, fumi: 1, sec2: 1, omiya: 0.5, shizuka: 0.6 };
+// ---- 能力値（character_stats.md）[統率, 武勇, 知力, 政治, 魅力]。モブ侍女の平均 52/62/62/54/66 を基準(=1.0)にして、その差だけを控えめに効かせる（誰も不死身にはならない） ----
+const CH_MOB = [52, 62, 62, 54, 66];
+const CH_ST = { king: [80, 55, 62, 40, 88], sanjo: [62, 70, 68, 55, 82], ojou: [88, 86, 80, 84, 92], omiya: [78, 80, 70, 66, 90], sumi: [82, 74, 88, 90, 86], fumi: [76, 85, 92, 72, 80], sec2: [45, 40, 64, 50, 88], hirose: [66, 68, 66, 58, 74],
+  kujo: [72, 48, 95, 70, 78], sec4: [68, 60, 78, 82, 66], sec3: [70, 56, 90, 70, 68], reika: [80, 84, 76, 78, 76], shizuka: [74, 92, 72, 55, 72], flute: [55, 42, 72, 52, 86], sysop: [58, 46, 90, 60, 60], shinobu: [64, 88, 70, 50, 62],
+  chikage: [60, 44, 90, 86, 64], akari: [52, 82, 54, 40, 78], hiyori: [48, 38, 76, 66, 80], midori: [58, 72, 74, 54, 64] };
+// 性格：front=前へ出る(+)/控える(-)、ret=退く判断を早める(+)/遅らせる(-)、tend=負傷者のもとへ、calm=怒鳴らない、fast=足、bow=弓
+const CH_Q = { sec2: { ret: 0.08, front: -0.25 }, shizuka: { front: 0.25 }, shinobu: { front: 0.25 }, kujo: { front: -0.3, tend: 1 }, reika: { ret: -0.08, front: 0.2 }, ojou: { calm: 1 }, omiya: { fast: 1.12, aid: 1.5 }, fumi: { bow: 0.08 } };
+const CH_OFF = /[?&]chOff=1/.test(location.search);
+const CH_N = { tight: 1, gap: 1, rg: 1, bu: 1, bow: 1, ret: 0, flk: 1, prs: 0, aidK: 1, mr: 1, rr: 1, rt: 22, hl: 1, front: 0, spd: 1, aid: 1, calm: false };
+function chKey(e) { return e ? (e.hgK || e.hsK || e.ks2Named || null) : null; }
+function chUnit(U) {   // 隊の能力：隊長の値が基本。副官や名のある者は魅力・政治・性格に少し足す。敵は基準値
+  if (CH_OFF || !U) return CH_N;
+  const sec = (performance.now() / 1000) | 0; if (U._chS === sec && U._ch) return U._ch; U._chS = sec;
+  const lead = U.lead && isUp(U.lead) ? U.lead : null, lk = lead ? chKey(lead) : (U.leadLost ? null : (U.lk || null)), names = (U.names || []).filter(e => e && isUp(e)).map(chKey).filter(k => k && CH_ST[k]);
+  const a = (lk && CH_ST[lk]) || CH_MOB; let se = a[3], mi = a[4];
+  for (const k of names) { se = Math.max(se, CH_ST[k][3]); mi = Math.max(mi, (a[4] + CH_ST[k][4]) / 2); }
+  if (U.team === 'blue' && typeof state !== 'undefined' && state === 'play' && typeof player !== 'undefined' && player.pos && Math.hypot(player.pos.x - U.x, player.pos.z - U.z) < 45) mi += Math.max(0, CH_ST.king[4] - mi) * 0.25;   // 殿のそば
+  const q = (lk && CH_Q[lk]) || {}, qn = names.map(k => CH_Q[k] || {});
+  const sumQ = f => (q[f] || 0) + qn.reduce((t, m) => t + (m[f] || 0) * 0.5, 0);
+  const d = [a[0] - CH_MOB[0], a[1] - CH_MOB[1], a[2] - CH_MOB[2], se - CH_MOB[3], mi - CH_MOB[4]], cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  return U._ch = { tight: cl(1 - d[0] * 0.004, 0.8, 1.2), gap: cl(1 - d[0] * 0.003, 0.94, 1.06), rg: cl(1 - d[0] * 0.006, 0.7, 1.25), bu: cl(1 + d[1] * 0.002, 0.95, 1.07), bow: 1 + sumQ('bow'),
+    ret: cl(d[2] * 0.002 + sumQ('ret'), -0.08, 0.1), flk: cl(1 - d[2] * 0.006, 0.8, 1.25), prs: -d[2] * 0.004, aidK: cl(1 - d[2] * 0.005, 0.8, 1.2),
+    mr: cl(1 - d[4] * 0.003, 0.88, 1.08), rr: cl(1 + d[4] * 0.006, 0.88, 1.2), rt: cl(22 - d[4] * 0.1, 19.5, 24), hl: cl(1 + d[3] * 0.008, 0.85, 1.35),
+    front: cl(sumQ('front'), -0.4, 0.4), spd: (q.fast || 1), aid: (q.aid || 1), calm: !!(q.calm || U.calm) };
+}
+function chInd(e) {   // 名のある一人ひとり
+  if (CH_OFF || !e) return CH_N; const k = chKey(e), a = CH_ST[k]; if (!a) return CH_N; if (e._chI && e._chK === k) return e._chI;
+  const d1 = a[1] - CH_MOB[1], q = CH_Q[k] || {}; e._chK = k;
+  return e._chI = { bu: Math.max(0.85, Math.min(1.2, 1 + d1 * 0.006)), def: Math.max(0.9, Math.min(1.07, 1 - d1 * 0.003)), front: q.front || 0, bow: 1 + (q.bow || 0), tend: !!q.tend };
+}
+function chFr(f) { return Math.max(0.6, Math.min(1.4, 1 + f)); }
+// 九条：戦いを探さず、近くの傷ついた味方のもとへ歩いて手当てする（戻り値＝手当て中）
+function chPickHurt(e, o, hs) {
+  const p = o, L = hs ? HS.px : HG.px; let best = null, bs = 1e9;
+  for (const q of L) { if (!q.alive || q === o || q.team !== o.team || q.hold > 0 || !(q.hp < (q.hpMax || 5) - 0.6)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 45) continue; const sc = d + q.hp * 4; if (sc < bs) { bs = sc; best = q; } }
+  for (const r of (hs ? HS.real : HG.real) || []) { if (!r || r === e || !isUp(r) || r.team !== e.team || !(r.hp < (r.hpMax || 5) - 0.6)) continue; const rp = r.s.position, d = Math.hypot(rp.x - p.x, rp.z - p.z); if (d > 45) continue; const sc = d + r.hp * 4 - 6; if (sc < bs) { bs = sc; best = (hs ? r.hsO : r.hgO) || { x: rp.x, z: rp.z, hp: r.hp, hpMax: r.hpMax || 5, alive: true, px: 1, real: r, team: r.team }; } }
+  return best;
+}
+function chTendTick(e, o, dt, hs) {
+  if ((o.tdT = (o.tdT || 0) - dt) <= 0) { o.tdT = 1.2; o.tdG = chPickHurt(e, o, hs); }
+  const t = o.tdG; if (t && t.px && t.real && t.real.s) { const rp = t.real.s.position; t.x = rp.x; t.z = rp.z; t.hp = t.real.hp; t.alive = isUp(t.real); }
+  if (!t || !t.alive || !(t.hp < (t.hpMax || 5))) { o.tdG = null; return false; }
+  const d = Math.hypot(t.x - o.x, t.z - o.z);
+  const ch = (hs ? HS : HG); ch.chTend = ch.chTend || { go: 0, heal: 0, ids: 0 };
+  if (d > 2.0) return { go: true, x: t.x, z: t.z, d };
+  const hl = 1 + Math.max(0, (CH_ST.kujo[3] - CH_MOB[3])) * 0.008, r = 0.5 * hl * dt; t.hp = Math.min(t.hpMax || 5, t.hp + r); ch.chTend.heal += r; if (t.real) t.real.hp = t.hp; if (typeof hgClearStuck === 'function') hgClearStuck(t);
+  return { go: false, x: t.x, z: t.z, d };
+}
+window.__ch = { CH_ST, CH_Q, CH_MOB, chUnit, chInd, chTendTick, CH_OFF };
 const HG_ZHM = { ldDown: ['队长倒下了！'], takeCmd: ['副队指挥！跟上！'], heal: ['包扎！快包扎！'], merge: ['编入友军！'], conf: ['队长没了！乱了！'], hunLd: ['Ахлагч унлаа!'], tank: ['铁车！小心铁车！'], reg: ['举盾！', '弩，放！', '前进！', '稳住阵型！'], hun: ['Урагшаа!', 'Хурай!', 'Дайраад өнгөр!', 'Сум тавь!', 'Харва!'], go: ['杀！', '冲啊！', '别让她们跑了！', '冲上去！', '一起上！', '别停！', '包围她们！', '往前冲！', '砍倒她们！', '人多，压过去！'], throw: ['看镖！', '飞刀！', '接着！', '回旋镖，去！'], rout: ['撤！快撤！', '顶不住了！', '快跑！'] };
 const HG_LN = {
   fall: { ojou: '西園寺隊、いったん下がりますわ。隊列を崩さずに、本隊のほうへ', omiya: '大宮隊、下がるよ！ 走らないで、揃って下がって！', fumi: '綾瀬隊、後退します。慌てず、ゆっくり', reika: '……っ、白石隊、一度下がる！ 背中は見せないで！',
@@ -7404,7 +7453,7 @@ const HG_LN = {
     gan: { fumi: '雁行。斜めに並んで、互いの矢筋をふさがないで' },
     kou: { sec4: '鉤矢！ 外の端を前へ曲げて、敵を横から挟め！', ojou: '鉤矢にいたしましょう。端を前へ、敵の横へ' } },
   houS: [['sanjo', '方円ね。殿が真ん中……はいはい、動きませんよ']],
-  accept: { reika: '上等だ、受けて立つ！', fumi: '指揮官なら私です。……的を外すつもりはありませんけど', sec2: 'わ、私です……！ 千夏さん、隊をお願いします！', omiya: 'はいはい、ここにいますよ！ 一対一、受けて立ちます！' },
+  accept: { reika: '上等だ、受けて立つ！', fumi: '指揮官なら私です。……的を外すつもりはありませんけど', sec2: 'わ、私です……！ 千夏さん、隊をお願いします！', omiya: 'はいはい、ここにいますよ！ 一対一、受けて立ちます！', shizuka: '受けます。……下がっていてください' },
   refuse: { ojou: 'お相手する理由がございませんわ。囲みなさい', shizuka: '挑発には乗りません。弓隊、前へ', sec3: '一対一は計算に合いません。囲んで、弓で', sec4: 'お受けしません。宮下隊、囲んで', omiya: '一騎打ちはしません！ みんな、囲んで！',
     sumi: '殿には指一本触れさせません', kujo: 'ここから先へは通しません', sysop: '応じません。弓隊、あの人だけを狙って' },
   help: { ojou: 'そこまでですわ。二人がかりでも、卑怯とは申しませんわね', omiya: '加勢します！ 一人で抱えないで！', shizuka: '加勢します', sec4: '宮下隊、加勢します！', sec3: '加勢します。囲んで！', reika: '待ちなさい、私が相手よ！', fumi: '加勢します。下がって！', sec2: '加勢します……っ！' },
@@ -7597,7 +7646,7 @@ function hgSlot(U, k) { const L = U.sl; let q, d; if (L && k * 2 + 1 < L.length)
   const rx = U.fz, rz = -U.fx; return [U.x + rx * q - U.fx * d, U.z + rz * q - U.fz * d]; }
 function hgSlotAll(U) { if (typeof KT !== 'undefined' && KT.on && !U.horde) { ktSlotAll(U); U._slN = U.mem.filter(o => o.alive).length; return; } let k = 0; const A = U.mem.filter(o => o.alive), key = o => (o.medic ? 20 : 0) + (o.arch ? 10 : 0) - (o.w === 'shield' ? 3 : 0) - o.hp; A.sort((a, b) => key(a) - key(b)); for (const o of A) o.slot = k++; U.arcFrom = A.filter(o => !o.arch && !o.medic).length; U.sl = hgFmLayout(U, A.length); }   // 前（方円なら外側）に盾持ち、次に元気な近接、後ろ（内側）に弓。前列の交代もこれで
 //  陣形ごとの並び（q＝横、d＝前から後ろへの深さ）。形がはっきり見えるように
-function hgFmLayout(U, n) { const fm = U.fm || 'yoko', out = new Float32Array(Math.max(1, n) * 2), sx = HG_GAPX, sz = HG_GAPZ, c0 = U.cols; let i = 0; const put = (q, d) => { if (i < n) { out[i * 2] = q; out[i * 2 + 1] = d; i++; } };
+function hgFmLayout(U, n) { const fm = U.fm || 'yoko', out = new Float32Array(Math.max(1, n) * 2), gk = chUnit(U).gap, sx = HG_GAPX * gk, sz = HG_GAPZ * gk, c0 = U.cols; let i = 0; const put = (q, d) => { if (i < n) { out[i * 2] = q; out[i * 2 + 1] = d; i++; } };
   if (fm === 'hou') {   // 外側に槍・刀、内側に弓。その間をおよそ七歩あける
     const melee = (U.arcFrom != null) ? Math.max(0, Math.min(n, U.arcFrom)) : n, arch = n - melee;
     const ring = (need, r0) => { const R = []; let r = r0, tot = 0; while (tot < Math.max(1, need)) { const c = Math.max(6, Math.floor(2 * Math.PI * r / HG_GAPX)); R.push([r, c]); tot += c; r += HG_GAPZ; if (R.length > 40) break; } return R; };
@@ -7663,7 +7712,7 @@ function hgHealTick(U, dt) {   // 退却して敵が近くにいないとき、�
   if (hgFoeNear(U, 25)) { U.healSaid = 0; return; }
   const meds = U.mem.filter(o => o.alive && o.medic).length + ((U.lk === 'sumi' && HG.by && HG.by.kujo && isUp(HG.by.kujo)) ? 2 : 0);
   if (!meds) return;
-  const rate = 0.28 * Math.max(1, meds) * dt; let n = 0;
+  const rate = 0.28 * Math.max(1, meds) * dt * chUnit(U).hl; let n = 0;
   for (const o of U.mem) if (o.alive && o.hp < (o.hpMax || 5)) { o.hp = Math.min(o.hpMax || 5, o.hp + rate); if (typeof hgClearStuck === 'function') hgClearStuck(o); n++; }
   for (const e of (HG.real || [])) if (e.hgU === U && isUp(e) && e.hp < e.hpMax) { e.hp = Math.min(e.hpMax, e.hp + rate * 0.45); if (typeof hgClearStuck === 'function') hgClearStuck(e); n++; }
   if (n && !U.healSaid) { U.healSaid = 1; HG.evLog.push([Math.round(HG.t), U.name, '救護', n]);
@@ -7722,7 +7771,7 @@ function hgPickLive(o, rayDir, bt) { if (!HG.on || !HG.px) return null;
     if (t <= 0 || t > bt) continue; const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t, h = p.ride ? 2.4 : 1.65;
     if (Math.hypot(cx, cz) < 0.4 && y > 0 && y < h) { best = p; bt = t; } }
   return best ? hgLiveFake(best) : null; }
-function hgNamedDown(q) { const U = q.U, e = q.real; if (!U || U.st === 'gone') return; const lead = U.lead === e; U.mor = Math.max(0, U.mor - (lead ? 30 : 12)); U.dis = Math.max(U.dis, lead ? 12 : 5); HG.evLog.push([Math.round(HG.t), U.name, (lead ? '隊長' : '') + '倒れる', e.prof && e.prof.name]);
+function hgNamedDown(q) { const U = q.U, e = q.real; if (!U || U.st === 'gone') return; const lead = U.lead === e; U.mor = Math.max(0, U.mor - (lead ? 30 : 12) * chUnit(U).mr); U.dis = Math.max(U.dis, lead ? 12 : 5); HG.evLog.push([Math.round(HG.t), U.name, (lead ? '隊長' : '') + '倒れる', e.prof && e.prof.name]);
   if (U.team === 'orange') { if (lead) hgMobZh(U.x, U.z, U.kind === 'cav' ? HG_ZHM.hunLd : HG_ZHM.ldDown); }
   else if (lead && HG.t > (HG.said.ldDown || 0)) { HG.said.ldDown = HG.t + 25; showBanner(U.name, '隊長が倒れた'); bannerTimer = 3; hgSay('sysop', HG_LN.ldDown, 1.9); }
   if (lead) hgLeaderLost(U, e); }
@@ -7730,9 +7779,9 @@ function hgNear(x, z, team, r, nn) { const M = HG.grid, cx = Math.floor(x / 8), 
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + t); if (!L) continue; for (const o of L) { if (!o.alive || o.hold > 0 || (nn && o.named)) continue; const d = (o.x - x) ** 2 + (o.z - z) ** 2; if (d < bd) { bd = d; best = o; } } } return best; }
 function hgNearCn(x, z, r) { const out = []; const M = HG.grid, cx = Math.floor(x / 8), cz = Math.floor(z / 8), n = Math.ceil(r / 8); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = M.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + 1); if (L) for (const o of L) if (o.alive && Math.hypot(o.x - x, o.z - z) < r) out.push(o); } return out; }
 // ---- 打たれる・倒れる（本物の NPC になっている者は本物の当たり） ----
-function hgHurt(o, dmg, byPlayer, from) { if (!o.alive) return; if (o.tank) { hgTankHit(o.tank, dmg); return; } if (o.real) { if (isUp(o.real)) damageEnemy(o.real, dmg, from || new V3(o.x, 0, o.z), false, null, byPlayer ? 'player' : null); return; }
+function hgHurt(o, dmg, byPlayer, from) { if (!o.alive) return; if (o.tank) { hgTankHit(o.tank, dmg); return; } if (o.real) { if (isUp(o.real)) damageEnemy(o.real, dmg * chInd(o.real).def, from || new V3(o.x, 0, o.z), false, null, byPlayer ? 'player' : null); return; }
   o.kn = 0.25; if (o.hp - dmg > 0) { o.hp -= dmg; return; } if (byPlayer) { HG.pK++; if (o.team === 'orange') player.kills++; } hgDie(o); if (byPlayer && sfxGate({ x: o.x, z: o.z }, 60)) Sfx.arrowFlesh(new V3(o.x, 1.2, o.z)); }
-function hgDie(o, realBody) { if (o.chasing != null) hgChaseDrop(o); o.alive = false; o.hp = 0; o.ry = rand(0, 6.28); o.dI = realBody ? -2 : -1; if (!realBody && HG.dg) { const k = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(k); if (!L) HG.dg.set(k, L = []); L.push(o); } if (o.team === 'blue') HG.lostB++; else HG.lostO++; const U = o.U; U.mor = Math.max(0, U.mor - 70 / U.n); U.dead = (U.dead || 0) + 1; }
+function hgDie(o, realBody) { if (o.chasing != null) hgChaseDrop(o); o.alive = false; o.hp = 0; o.ry = rand(0, 6.28); o.dI = realBody ? -2 : -1; if (!realBody && HG.dg) { const k = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(k); if (!L) HG.dg.set(k, L = []); L.push(o); } if (o.team === 'blue') HG.lostB++; else HG.lostO++; const U = o.U; U.mor = Math.max(0, U.mor - 70 / U.n * chUnit(U).mr); U.dead = (U.dead || 0) + 1; }
 // ---- 群れの一人ずつ（毎フレーム一部だけ） ----
 //  打ち込みの結果：当たり／外れ・受け・盾・かわし（見える反応。血は出さない）
 function hgSwing(ax, az, e, p) { if (!e || !e.alive) return; if (e.real) { if (isUp(e.real) && meleeParried(e.real, null, ax, az)) return; if (Math.random() < p) hgHurt(e, 1, false, new V3(ax, 0, az)); return; }
@@ -7763,7 +7812,7 @@ function hgSim(dt) { const A = HG.px, n = A.length; if (!n) return; const parts 
           const lat = ((o.slot % 7) - 3) * HG_GAPX * 0.85, px = -dz / d * lat, pz = dx / d * lat;
           if (d > reach) { tx = e.x - dx / d * (reach - 0.25) + px; tz = e.z - dz / d * (reach - 0.25) + pz; sp = U.horde || U.kind === 'raid' ? 3.2 : 2.2; } else { tx = o.x + px * 0.15; tz = o.z + pz * 0.15;
             if (o.cd <= 0) { o.cd = rand(1.3, 2.2); o.atk = 0.4; const eu = e.U, side = eu && eu.dis > 0 ? 1.3 : 1, fe = HG_FM[eu.fm] || HG_FM.yoko;
-              hgSwing(o.x, o.z, e, 0.12 * (U.dis > 0 ? 0.6 : 1) * (U.confT > 0 ? 0.7 : 1) * side * FM.atk * fe.def * (e.w === 'shield' ? 0.55 : 1) * (o.w === 'dao' ? 1.15 : 1)); } } }
+              hgSwing(o.x, o.z, e, 0.12 * (U.dis > 0 ? 0.6 : 1) * (U.confT > 0 ? 0.7 : 1) * side * FM.atk * fe.def * (e.w === 'shield' ? 0.55 : 1) * (o.w === 'dao' ? 1.15 : 1) * chUnit(U).bu); } } }
         else if (U.kind !== 'raid') { o.hx = U.fx; o.hz = U.fz; } }
       else if (!o.medic) { const cE = hgNear(o.x, o.z, foe, 12), cD = cE ? Math.hypot(cE.x - o.x, cE.z - o.z) : 1e9; o.close = cD < 4.5;   // 弓：近くの敵からは下がって間をとる。数歩まで詰められたら懐刀で突く（山なりには射ない）
         if (cE) { const dx = cE.x - o.x, dz = cE.z - o.z, d = cD || 1; o.hx = dx / d; o.hz = dz / d;
@@ -7771,7 +7820,7 @@ function hgSim(dt) { const A = HG.px, n = A.length; if (!n) return; const parts 
           else { tx = o.x - dx / d * 8; tz = o.z - dz / d * 8; sp = 2.5; } }
       else if (o.cd <= 0) { o.cd = U.vol ? rand(6, 9) : rand(3.5, 6.5); const aim = U.aim, t = HG.shuFocus && HG.shuFocus.U === U && HG.shu && isUp(HG.shu) ? 'shu' : (aim && hgNear(aim.x, aim.z, foe, 30)) || hgNear(o.x + o.hx * 75, o.z + o.hz * 75, foe, 62);   // 弓・弩：援護の隊は味方が戦っている相手へ、ほかは前方の敵へ
         if (t === 'shu') { const q = HG.shu.s.position; o.atk = 0.5; hgArrowFx(o, q.x, q.z, true); if (Math.random() < 0.05) { HG.shu.hp -= 1; HG.shu.flash = 0.1; } }
-        else if (t && Math.hypot(t.x - o.x, t.z - o.z) < (o.w === 'xbow' ? 120 : 135)) { o.atk = 0.5; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz) || 1; o.hx = dx / d; o.hz = dz / d; hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, o.w === 'xbow' ? 0.055 : 0.045, o.x, o.z); } } } }
+        else if (t && Math.hypot(t.x - o.x, t.z - o.z) < (o.w === 'xbow' ? 120 : 135)) { o.atk = 0.5; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz) || 1; o.hx = dx / d; o.hz = dz / d; hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, (o.w === 'xbow' ? 0.055 : 0.045) * chUnit(U).bu * chUnit(U).bow, o.x, o.z); } } } }
     if (think) { o.gx = tx; o.gz = tz; o.gsp = sp; }
     tx = o.gx; tz = o.gz; sp = o.gsp;
     if (tx == null) { if (U.kind === 'raid') { const r = hgRaidPos(o, U); tx = r[0]; tz = r[1]; sp = r[2]; } else if (U.horde) { tx = U.x + o.ox; tz = U.z + o.oz; sp = 2.4; } else { const sl = hgSlot(U, o.slot); tx = sl[0]; tz = sl[1]; sp = 1.8; } }
@@ -8007,13 +8056,13 @@ function hgUnits(dt) { const all = [...HG.UB, ...HG.UO];
     if (U.st === 'surr') continue;
     if ((U.lT = (U.lT || 0) - dt) <= 0) { U.lT = 10; U.lossR = (U.lp0 || up) - up; U.lp0 = up; }
     if (U.team === 'blue' && !U.lossSaid && up < U.n * 0.6) { U.lossSaid = 1; hgReact(U, 'loss'); }
-    if (U.dis > 0) U.dis -= dt * (U.calm ? 2 : 1);
+    if (U.dis > 0) U.dis -= dt * (U.calm ? 2 : 1) / chUnit(U).rg;
     const fl = hgFallTick(U, up, dt);
-    if (U.st === 'rout') { U.rT -= dt * (U.calm ? 1.6 : 1); if (U.rT <= 0) { U.st = 'hold'; U.mor = 50; hgSlotAll(U); hgReact(U, 'rally'); } }
-    else if (U.mor < 22 && U.kind !== 'hq' && !fl) { U.st = 'rout'; U.rT = 30; U.tx = U.x - U.fx * 50; U.tz = U.z - U.fz * 50; U.aid = null; U.sup = null; U.path = null;
+    if (U.st === 'rout') { U.rT -= dt * (U.calm ? 1.6 : 1) * chUnit(U).rr; if (U.rT <= 0) { U.st = 'hold'; U.mor = 50; hgSlotAll(U); hgReact(U, 'rally'); } }
+    else if (U.mor < chUnit(U).rt && U.kind !== 'hq' && !fl) { U.st = 'rout'; U.rT = 30; U.tx = U.x - U.fx * 50; U.tz = U.z - U.fz * 50; U.aid = null; U.sup = null; U.path = null;
       if (U.team === 'blue') { if (HG.t > (HG.said.routS || 0)) { HG.said.routS = HG.t + 40; hgSay('sysop', HG_LN.routS, 1.8); } }
       else { const B = HG.UB.filter(V => V.F === U && hgCapable(V)).sort((a, b) => Math.hypot(a.x - U.x, a.z - U.z) - Math.hypot(b.x - U.x, b.z - U.z))[0]; if (B) hgReact(B, 'foeRout'); hgMobZh(U.x, U.z, HG_ZHM.rout); if (!HG.said.kRout) { HG.said.kRout = 1; HG.later.push([HG.t + 3, () => sgkKing('崩れたぞ。押せ')]); } } }
-    else { const cap = 100 * Math.min(1, 0.2 + 0.95 * (U.up || 0) / U.n); U.mor = U.mor > cap ? Math.max(cap, U.mor - 3 * dt) : Math.min(cap, U.mor + dt * (U.st === 'fight' ? 0.06 : 0.25) * (U.calm ? 2 : 1)); }   // 減った隊は士気も下がる。冷静な指揮官の隊は立ち直りが早い
+    else { const cap = 100 * Math.min(1, 0.2 + 0.95 * (U.up || 0) / U.n); U.mor = U.mor > cap ? Math.max(cap, U.mor - 3 * dt) : Math.min(cap, U.mor + dt * (U.st === 'fight' ? 0.06 : 0.25) * (U.calm ? 2 : 1) * chUnit(U).rr); }   // 減った隊は士気も下がる。冷静な指揮官の隊は立ち直りが早い
     if (U.kind === 'cav' || U.kind === 'raid') { let sx = 0, sz = 0; for (const o of U.mem) if (o.alive) { sx += o.x; sz += o.z; } U.x = sx / up; U.z = sz / up; if (U.flag) U.flag.position.set(U.x, 0, U.z); if (U.kind === 'cav') hgCavTick(U, dt); else { if (U.st !== 'rout' && U.st !== 'fall' && U.st !== 'regroup') U.st = HG.t >= U.goT ? 'adv' : 'hold'; hgRaidTick(U, dt); } continue; }   // 騎馬・南蛮は一人ずつ（隊の位置は真ん中）
     if (U.chase && (HG.t > U.chaseEnd || !hgCapable(U.chase) || U.st === 'rout')) { U.chase = null; if (U.st !== 'rout') hgSay('sysop', HG_LN.chaseEnd, 1.6); }   // 騎馬は一騎ずつ（隊の位置は乗り手の真ん中）
     const F = hgFoeU(U); U.F = F; const FM = HG_FM[U.fm] || HG_FM.yoko; U.aim = null;
@@ -8024,15 +8073,15 @@ function hgUnits(dt) { const all = [...HG.UB, ...HG.UO];
     else if (S) { const sF = S.F, lx = S.fz, lz = -S.fx, sd = Math.sign((U.x - S.x) * lx + (U.z - S.z) * lz) || 1; U.tx = S.x - S.fx * 24 + lx * sd * 12; U.tz = S.z - S.fz * 24 + lz * sd * 12; U.st = 'support'; if (sF) U.aim = { x: sF.x, z: sF.z };
       if (!U.supSaid) { U.supSaid = 1; const q = HG_LN.sup[U.lk]; if (q) hgSay(U.lk, q, 1.8); } }   // 援護の位置：味方の前列の後ろ斜め。味方と打ち合っている敵へ一斉に射る
     else if (HG.t < U.goT && !(F && Math.hypot(F.x - U.x, F.z - U.z) < 24)) { U.st = 'hold'; }   // 出る時刻まで構えて待つ（弓は射交わす）
-    else if (F) { const d = Math.hypot(F.x - U.x, F.z - U.z) || 1; U.st = d < 22 ? 'fight' : 'adv';
+    else if (F) { const d = Math.hypot(F.x - U.x, F.z - U.z) || 1; U.st = d < 22 * chFr(chUnit(U).front) ? 'fight' : 'adv';
       if (U.st === 'adv') { if (U.horde) { U.tx = F.x; U.tz = F.z; } else { U.tx = F.x - (F.x - U.x) / d * 12; U.tz = F.z - (F.z - U.z) / d * 12; } if (U.lk === 'sumi' && !U.tgtU) { U.tx = clamp(U.tx, -20, 20); U.tz = Math.min(U.tz, -80); } }   // 中国軍の塊はまっすぐ突っ込む
-      else { const push = ((U.mor - (F.mor || 50)) / 100) * 0.7 * dt, close = Math.max(0, d - 3); U.fd = d; U.tx = U.x + (F.x - U.x) / d * (push * 20 + close); U.tz = U.z + (F.z - U.z) / d * (push * 20 + close); } }   // 前列どうしが槍の届く距離まで詰め、士気の差でじわじわ押す
+      else { const push = ((U.mor - (F.mor || 50)) / 100) * 0.7 * dt, close = Math.max(0, d - 3); U.fd = d; U.tx = U.x + (F.x - U.x) / d * (push * 20 * chFr(chUnit(U).front) + close); U.tz = U.z + (F.z - U.z) / d * (push * 20 * chFr(chUnit(U).front) + close); } }   // 前列どうしが槍の届く距離まで詰め、士気の差でじわじわ押す
     { const tF = U.st === 'support' && U.aim ? U.aim : F; if (tF && U.st !== 'rout' && U.st !== 'march') { const d = Math.hypot(tF.x - U.x, tF.z - U.z) || 1, wx = (tF.x - U.x) / d, wz = (tF.z - U.z) / d, cr = U.fx * wz - U.fz * wx, dot = U.fx * wx + U.fz * wz, ang = Math.atan2(cr, dot), mx = (U.horde ? 1.2 : 0.18) * dt * (U.calm ? 1.5 : 1), r = clamp(ang, -mx, mx), c = Math.cos(r), s = Math.sin(r); const nfx = U.fx * c - U.fz * s, nfz = U.fx * s + U.fz * c; U.fx = nfx; U.fz = nfz; } }   // 向きを敵へ（横・後ろから突かれたら向き直る）
     if (U.st === 'march' || U.st === 'rout' || (U.st === 'adv' && !U.tgtU)) { const dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz); if (d > 1 && U.st !== 'rout') { const k = Math.min(1, dt * 0.4); U.fx += (dx / d - U.fx) * k; U.fz += (dz / d - U.fz) * k; const l = Math.hypot(U.fx, U.fz) || 1; U.fx /= l; U.fz /= l; } }
-    { const dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz), sp = (U.st === 'rout' ? 2.0 : U.st === 'fall' ? 2.4 : U.st === 'regroup' ? 0 : U.st === 'march' ? (U.kind === 'det' ? 4 : 2.2 * FM.sp) : U.st === 'fight' ? ((U.fd || 0) > 4 ? 1.0 : 0.25) : U.st === 'support' ? 1.6 : U.horde ? 2.2 : 1.1 * FM.sp) * (U.confT > 0 ? 0.55 : 1); if (d > 0.3) { const s = Math.min(d, sp * dt); U.x = clamp(U.x + dx / d * s, -285, 285); U.z = clamp(U.z + dz / d * s, -265, 265); } }
+    { const dx = U.tx - U.x, dz = U.tz - U.z, d = Math.hypot(dx, dz), sp = (U.st === 'rout' ? 2.0 : U.st === 'fall' ? 2.4 : U.st === 'regroup' ? 0 : U.st === 'march' ? (U.kind === 'det' ? 4 : 2.2 * FM.sp) : U.st === 'fight' ? ((U.fd || 0) > 4 ? 1.0 : 0.25) : U.st === 'support' ? 1.6 : U.horde ? 2.2 : 1.1 * FM.sp) * (U.confT > 0 ? 0.55 : 1) * (U.st === 'march' || U.st === 'adv' ? chUnit(U).spd : 1); if (d > 0.3) { const s = Math.min(d, sp * dt); U.x = clamp(U.x + dx / d * s, -285, 285); U.z = clamp(U.z + dz / d * s, -265, 265); } }
     // 横・後ろから当たられたか（一度だけ）：士気が落ち、隊が乱れる。方円は横も後ろもない
     if (F && U.st === 'fight' && U.fm !== 'hou') { for (const V of (U.team === 'blue' ? HG.UO : HG.UB)) { if (V.F !== U || V.st !== 'fight' || U.hitBy.has(V)) continue; const d = Math.hypot(V.x - U.x, V.z - U.z) || 1; if (d > 30) continue; U.hitBy.add(V);
-      const dot = U.fx * (V.x - U.x) / d + U.fz * (V.z - U.z) / d; if (dot > 0.45) continue; const rear = dot < -0.45, k = U.horde ? 0.6 : 1; U.mor = Math.max(0, U.mor - (rear ? 40 : 25) * k); U.dis = rear ? 25 : 18; let nb = 0; for (const o of U.mem) if (o.alive && !o.real && Math.random() < (rear ? 0.22 : 0.14) * k) { o.flee = rand(5, 10); nb++; }
+      const dot = U.fx * (V.x - U.x) / d + U.fz * (V.z - U.z) / d; if (dot > 0.45) continue; const rear = dot < -0.45, k = U.horde ? 0.6 : 1; U.mor = Math.max(0, U.mor - (rear ? 40 : 25) * k * chUnit(U).mr); U.dis = rear ? 25 : 18; let nb = 0; for (const o of U.mem) if (o.alive && !o.real && Math.random() < (rear ? 0.22 : 0.14) * k) { o.flee = rand(5, 10); nb++; }
       HG.evLog.push([Math.round(HG.t), U.name, rear ? '背面' : '側面', V.name, nb]); hgReact(U, rear ? 'rearR' : 'side'); } }
     if (!U.horde && (U.rotT -= dt) <= 0) { U.rotT = U.st === 'fight' ? 18 : 6; hgSlotAll(U); if (U.st === 'fight' && U.lk === 'shizuka' && !HG.said.rot) { HG.said.rot = 1; hgSeq(HG_LN.rot, 0, 3); } }
     if (U.vol && (U.volT = (U.volT == null ? 5 : U.volT) - dt) <= 0) { U.volT = 8 * ((HG_FM[U.fm] || {}).vol || 1); if (U.st !== 'rout' && U.st !== 'march' && (U.aim || (F && Math.hypot(F.x - U.x, F.z - U.z) < 120))) { for (const o of U.mem) if (o.alive && o.arch && !o.real) o.cd = rand(0, 0.6); if (U.reg) { hgGong(U); if (Math.random() < 0.5) hgMobZh(U.x, U.z, HG_ZHM.reg); } if (!U.volSaid && HG_LN.vol[U.lk]) { U.volSaid = 1; hgSay(U.lk, HG_LN.vol[U.lk], 1.75); } } }   // 弓の多い隊は一斉に放つ
@@ -8064,8 +8113,8 @@ function hgSetFm(U, w, quiet) { if (!U) return; U.fm = w; U.fmN = (U.fmN || 0) +
 //  隊どうしの助け合い：押されている隊（士気が低い・横や後ろを突かれた・減りが速い）がいれば、手の空いた近くの隊が横から助けに行く（弓の多い隊は後ろから射て援護）
 function hgAidTick(dt) { if ((HG.aidT -= dt) > 0) return; HG.aidT = 2;
   for (const H of HG.UB) { const R = H.aid; if (!R) continue; if (!hgCapable(H) || !hgCapable(R) || R.st !== 'fight' || (R.mor > 62 && R.dis <= 0) || HG.t - H.aidS > 75) { H.aid = null; if (H.tgtU === R.F) H.tgtU = null; H.path = null; if (H.sup === R) H.sup = null; R.aidBy = null; } }
-  for (const U of HG.UB) { if (!hgCapable(U) || U.st !== 'fight' || U.aidBy || HG.t < (U.aidNext || 0)) continue; const bad = U.mor < 48 || U.dis > 0 || (U.lossR || 0) > U.n * 0.06; if (!bad || !U.F) continue;
-    let H = null, hd = 150; for (const V of HG.UB) { if (V === U || !hgCapable(V) || V.lk === 'sumi' || V.aid || V.st === 'march' || (V.path && V.path.length) || (V.arrT && HG.t - V.arrT < 45)) continue; if (V.st === 'fight' && V.F && V.F.up > V.up * 0.45 && V.mor < 75) continue; const d = Math.hypot(V.x - U.x, V.z - U.z); if (d < hd) { hd = d; H = V; } }
+  for (const U of HG.UB) { if (!hgCapable(U) || U.st !== 'fight' || U.aidBy || HG.t < (U.aidNext || 0)) continue; const bad = U.mor < 48 || U.dis > 0 || (U.lossR || 0) > U.n * 0.06 * chUnit(U).aidK; if (!bad || !U.F) continue;
+    let H = null, hd = 150; for (const V of HG.UB) { if (V === U || !hgCapable(V) || V.lk === 'sumi' || V.aid || V.st === 'march' || (V.path && V.path.length) || (V.arrT && HG.t - V.arrT < 45)) continue; if (V.st === 'fight' && V.F && V.F.up > V.up * 0.45 && V.mor < 75) continue; const d = Math.hypot(V.x - U.x, V.z - U.z) / chUnit(V).aid; if (d < hd) { hd = d; H = V; } }
     if (!H || (H.lead && !isUp(H.lead))) continue; const A = U.F; U.aidBy = H; H.aid = U; H.aidS = HG.t; U.aidNext = HG.t + 60;
     if (H.af >= 0.5) H.sup = U; else { const ax = A.x - U.x, az = A.z - U.z, al = Math.hypot(ax, az) || 1, px = -az / al, pz = ax / al, s = Math.sign((H.x - A.x) * px + (H.z - A.z) * pz) || 1; H.tgtU = A; H.goT = 0; H.path = [[A.x + px * s * 30 - ax / al * 4, A.z + pz * s * 30 - az / al * 4]]; H.onArr = null; }   // 攻めている敵の横腹へ回る
     HG.evLog.push([Math.round(HG.t), '援護', H.name, U.name]); const q = HG_LN.aid[H.lk]; if (q) hgSay(H.lk, q, 1.95);
@@ -8105,7 +8154,9 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
   if (D && (D.L === e || D.help === e)) { hgGo(e, D.x + (D.help === e ? 1.8 : -1.1), D.z + (D.help === e ? 1.6 : 0), 3.5, dt); if (HG.shu) e.faceWant = Math.atan2(HG.shu.s.position.x - p.x, HG.shu.s.position.z - p.z); return true; }
   if (e.hgWall) { const k = e.hgWall; hgGo(e, k[0], k[1], 3, dt); if (HG.shu && isUp(HG.shu)) e.faceWant = Math.atan2(HG.shu.s.position.x - p.x, HG.shu.s.position.z - p.z); return true; }
   if (U.st === 'fall' && U.lead === e) { hgGo(e, U.fbx, U.fbz, e.hgRide ? 6.5 : 3, dt); return true; }   // 後退は隊長が先に立って導く（馬は速い）
-  const [ox, oz] = e.hgOff || [0, 0], rx = U.fz, rz = -U.fx; hgGo(e, U.x + rx * ox + U.fx * oz, U.z + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
+  const chI = chInd(e); if (chI.tend && U.st !== 'rout') { const q = e.chP || (e.chP = { team: e.team, alive: true, hold: 0, hp: 5, hpMax: 5 }); q.x = p.x; q.z = p.z; const T = chTendTick(e, q, dt, false); if (T) { if (T.go) hgGo(e, T.x, T.z, 2.6, dt); else { e.moving = false; e.faceWant = Math.atan2(T.x - p.x, T.z - p.z); } return true; } }   // 九条：傷ついた味方のもとへ
+  const fo = chI.front && U.st === 'fight' && U.F ? (chI.front > 0 ? chI.front * 32 : chI.front * 24) : 0;   // 久遠・氷室・白石は前列のすぐ後ろまで。前列より前へは出さない
+  const [ox, oz0] = e.hgOff || [0, 0], oz = (chI.front > 0 ? Math.min(-3, oz0 + fo) : oz0 + fo), rx = U.fz, rz = -U.fx; hgGo(e, U.x + rx * ox + U.fx * oz, U.z + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
 // ---- 近くの者：本物の NPC（絵と同じ娘・同じ場所で入れ替わる） ----
 function hgPromote(o) { const U = o.U, e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, undefined); if (!e) return null;
   e.hg = true; e.hgO = o; e.hgU = U; e.hp = Math.max(1, o.hp); e.hpMax = Math.max(e.hp, o.hpMax || 5); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
@@ -8122,7 +8173,7 @@ function hgLod(dt) { if ((HG.lodT -= dt) > 0) return; HG.lodT = 0.25; const pp =
   C.sort((a, b) => a[0] - b[0]); for (const [, o] of C) { if (HG.rl.length >= cap) break; hgPromote(o); } }
 function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = e.team === 'blue' ? 'orange' : 'blue'; o.x = p.x; o.z = p.z; o.hp = e.hp;
   if (e.hgHit) { e.hgHit.t -= dt; if (e.hgHit.t <= 0) { const h = e.hgHit; e.hgHit = null; const t = h.t2; if (t === player) { if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < h.r + 0.4 && !player.god && state === 'play' && Math.random() < 0.35) { hurtPlayer(e.hgW === 'dao' ? 5 : 4); popup(e.hgW === 'dao' ? '大刀で斬られた！' : e.hgW === 'knife' ? 'ナイフで突かれた！' : '槍に突かれた！'); } }
-      else if (t && t.alive && Math.hypot(t.x - p.x, t.z - p.z) < h.r + 0.4) hgSwing(p.x, p.z, t, 0.3 * (t.w === 'shield' ? 0.55 : 1)); } }
+      else if (t && t.alive && Math.hypot(t.x - p.x, t.z - p.z) < h.r + 0.4) hgSwing(p.x, p.z, t, 0.3 * (t.w === 'shield' ? 0.55 : 1) * chInd(e).bu); } }
   if (e.sgkAct) { sgkPose(e, dt); return; } e.state = 'idle'; if ((e.hgCd -= dt) < -5) e.hgCd = 0;
   if (o.hold > 0) { o.hold -= dt; e.moving = false; return; }
   if (U.st === 'surr' || HG.surr) { e.moving = false; return; }
@@ -8130,7 +8181,8 @@ function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = 
   if (U.st === 'rout' || o.flee > 0) { if (o.flee > 0) o.flee -= dt; hgGo(e, p.x - U.fx * 10, p.z - U.fz * 10, 3, dt); return; }
   // 相手：近くの敵（群れ・本物）、敵側なら王も
   const rng = e.hgW === 'knife' || e.hgW === 'boom';
-  let t = hgNear(p.x, p.z, foe, o.arch ? 70 : rng ? 20 : (U.st === 'fight' || U.horde ? 12 : 5)), td = t ? Math.hypot(t.x - p.x, t.z - p.z) : 1e9;
+  const chI = chInd(e); if (chI.tend && !o.arch) { const T = chTendTick(e, o, dt, false); if (T) { if (T.go) hgGo(e, T.x, T.z, 2.6, dt); else { e.moving = false; e.faceWant = Math.atan2(T.x - p.x, T.z - p.z); } return; } }
+  let t = hgNear(p.x, p.z, foe, o.arch ? 70 : rng ? 20 : (U.st === 'fight' || U.horde ? 12 : 5) * chFr(chI.front * 2)), td = t ? Math.hypot(t.x - p.x, t.z - p.z) : 1e9;
   if (e.team === 'orange' && state === 'play') { const dp = Math.hypot(player.pos.x - p.x, player.pos.z - p.z); if (dp < Math.min(td, o.arch ? 60 : rng ? 20 : 10)) { t = player; td = dp; } }
   if (U.kind === 'raid') { const r = hgRaidPos(o, U); if (r[3] === 0 || !t || td > Math.max(r[3], 4)) { hgGo(e, r[0], r[1], Math.min(4, r[2]), dt); return; } }   // 南蛮：群れの動き（散るときは戦わない）
   if (!t) { let sx, sz; if (U.horde) { sx = U.x + o.ox; sz = U.z + o.oz; } else [sx, sz] = hgSlot(U, o.slot); hgGo(e, sx, sz, U.st === 'march' ? 2.4 : U.horde && U.st !== 'hold' ? 2.6 : 1.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return; }
@@ -8139,7 +8191,7 @@ function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = 
     hgGo(e, p.x - (tx - p.x) / td * 8, p.z - (tz - p.z) / td * 8, 2.6, dt); return; }   // 近い敵からは下がって間をとる
   if (o.arch) { if (e.hgCd <= 0) { e.hgCd = rand(3.5, 5.5); e.sgkAct = { k: 'aim', t: 0, T: 1.0 }; const from = new V3(p.x, 1.4, p.z), T = Math.max(0.5, td / 34), ty = t === player ? player.pos.y + 1.2 : 1.1;
       if (t === player || t.real) { const vel = new V3((tx - p.x) / T + rand(-0.6, 0.6), (ty - 1.4) / T + 4.9 * T, (tz - p.z) / T + rand(-0.6, 0.6)); HG.later.push([HG.t + 1.0, () => { if (isUp(e)) addArrow(e.team, from, vel, { dmg: 5, shooter: e }); }]); }   // 本物の矢：当たれば本物の当たり
-      else HG.later.push([HG.t + 1.0, () => { if (isUp(e) && t.alive) { hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, 0.08, p.x, p.z); } }]); } e.moving = false; return; }
+      else HG.later.push([HG.t + 1.0, () => { if (isUp(e) && t.alive) { hgArrowFx(o, t.x, t.z, false); hgRangedHit(t, 0.08 * chInd(e).bu * chInd(e).bow, p.x, p.z); } }]); } e.moving = false; return; }
   if (rng && td > 3.5 && e.hgCd <= 0) { e.hgCd = rand(3, 4.5); e.sgkAct = { k: 'aim', t: 0, T: 0.5 }; e.moving = false; HG.later.push([HG.t + 0.45, () => { if (isUp(e)) hgThrow(e.s.position.x, e.s.position.z, t, e.hgW, o); }]); return; }   // 投げる
   const reach = e.hgW === 'dao' ? 1.7 : e.hgW === 'knife' || e.hgW === 'shield' || e.hgW === 'boom' ? 1.3 : 2.3; if (td > reach) { hgGo(e, tx - (tx - p.x) / td * (reach - 0.4), tz - (tz - p.z) / td * (reach - 0.4), U.horde ? 3 : 2.4, dt); return; }
   e.moving = false; if (e.hgCd <= 0) { e.hgCd = rand(1.2, 2.0); e.sgkAct = { k: 'stab', t: 0 }; e.hgHit = { t: 0.32, t2: t, r: reach }; } }
@@ -8186,7 +8238,7 @@ function hgRing(U, x, z) { const M = U.mem.filter(o => o.alive && !o.arch && !o.
 function hgDuelStart(e, U) { const L = U.lead, q = L.s.position; HG.duel = { L, U, x: (q.x + e.s.position.x) / 2, z: (q.z + e.s.position.z) / 2, t: 0, ex: 0, lp: 4, sp: 4, help: null }; e.hgShu.st = 'duel'; HG.evLog.push([Math.round(HG.t), U.name, '一騎打ち']);
   for (const o of HG.px) if (o.alive && Math.abs(o.x - HG.duel.x) < 9 && Math.abs(o.z - HG.duel.z) < 9) o.hold = 60; }   // まわりの侍女も中国の兵も場をあけて見守る
 function hgDuelTick(dt) { const D = HG.duel, e = HG.shu; if (!D || !e) return; D.t += dt; if (!isUp(D.L)) { hgDuelEnd('leader'); return; }
-  if ((D.ex -= dt) <= 0) { D.ex = 1.3; const lw = { reika: 0.5, fumi: 0.42, sec2: 0.34, omiya: 0.45 }[D.U.lk] || 0.4; if (Math.random() < 0.5) e.sgkAct = { k: 'stab', t: 0 }; else D.L.sgkAct = { k: 'stab', t: 0 }; if (Math.random() < lw) { D.sp--; e.flash = 0.1; } else { D.lp--; D.L.flash = 0.1; } if (sfxGate(e.s.position, 40)) Sfx.thunkAt(e.s.position, true);
+  if ((D.ex -= dt) <= 0) { D.ex = 1.3; const lw = CH_OFF ? ({ reika: 0.5, fumi: 0.42, sec2: 0.34, omiya: 0.45 }[D.U.lk] || 0.4) : Math.max(0.25, Math.min(0.6, 0.4 + (((CH_ST[D.U.lk] || CH_MOB)[1]) - 62) * 0.005)); if (Math.random() < 0.5) e.sgkAct = { k: 'stab', t: 0 }; else D.L.sgkAct = { k: 'stab', t: 0 }; if (Math.random() < lw) { D.sp--; e.flash = 0.1; } else { D.lp--; D.L.flash = 0.1; } if (sfxGate(e.s.position, 40)) Sfx.thunkAt(e.s.position, true);
     if (D.sp <= 0) { hgDuelEnd('lose'); return; } if (D.lp <= 0) { hgDuelEnd('leader'); return; } }
   if (!D.help && D.t > 9) { let H = null, hd = 1e9; for (const U of HG.UB) { if (U === D.U || !U.lead || !isUp(U.lead) || U.lk === 'sumi' || U.st === 'rout') continue; const d = Math.hypot(U.x - D.x, U.z - D.z); if (d < hd) { hd = d; H = U; } }
     if (H && hd < 100 && Math.random() < dt * 0.25) { D.help = H.lead; hgSay(H.lk, HG_LN.help[H.lk] || '加勢します！', 2); } }
@@ -8252,9 +8304,9 @@ function hgDraw() { const cam = camera.position; HG.drawT++; const redo = HG.dra
   if (typeof hgStkDraw === 'function') hgStkDraw(); }
 // ---- 後退と立て直し（両軍とも）：隊がおよそ三割やられたら、隊列を保って後ろへ下がり（接触を切る）、立て直して士気が戻ればまた前へ ----
 function hgFallTick(U, up, dt) { if (U.kind === 'hq' || U.kind === 'det' || U.lk === 'sumi' || (U.kind === 'cav' && !U.go)) return false;
-  if (U.st === 'fall') { U.tx = U.fbx; U.tz = U.fbz; hgHealTick(U, dt); if (Math.hypot(U.fbx - U.x, U.fbz - U.z) < 9 || HG.t > U.fallEnd) { U.st = 'regroup'; U.rgT = HG.t + 22; U.dis = 0; if (U.kind === 'inf') hgSlotAll(U); } return true; }
-  if (U.st === 'regroup') { U.tx = U.x; U.tz = U.z; U.mor = Math.min(100, U.mor + 3 * dt); hgHealTick(U, dt); if (HG.t > U.rgT && U.mor >= 55) hgBack(U, up); return true; }
-  if (U.st === 'rout' || U.st === 'march' || U.st === 'gone' || U.st === 'surr' || (U.st === 'hold' && HG.t < U.goT) || (U.retN || 0) >= 3 || up > (U.base || U.n) * 0.7) return false;
+  if (U.st === 'fall') { U.tx = U.fbx; U.tz = U.fbz; hgHealTick(U, dt); if (Math.hypot(U.fbx - U.x, U.fbz - U.z) < 9 || HG.t > U.fallEnd) { U.st = 'regroup'; U.rgT = HG.t + 22 * chUnit(U).rg; U.dis = 0; if (U.kind === 'inf') hgSlotAll(U); } return true; }
+  if (U.st === 'regroup') { U.tx = U.x; U.tz = U.z; U.mor = Math.min(100, U.mor + 3 * dt * chUnit(U).rr); hgHealTick(U, dt); if (HG.t > U.rgT && U.mor >= 55) hgBack(U, up); return true; }
+  if (U.st === 'rout' || U.st === 'march' || U.st === 'gone' || U.st === 'surr' || (U.st === 'hold' && HG.t < U.goT) || (U.retN || 0) >= 3 || up > (U.base || U.n) * (0.7 + chUnit(U).ret)) return false;
   hgFall(U); return true; }
 function hgFall(U) { const blue = U.team === 'blue', H = blue ? HG.UB[0] : (HG.UG || { x: 0, z: 150 }); U.retN = (U.retN || 0) + 1; U.st = 'fall'; U.path = null; U.chase = null; U.aid = null; U.sup = null; U.tgtU = null; U.dis = 0; U.fallEnd = HG.t + 50;
   U.fbx = clamp(U.x * 0.6, -160, 160); U.fbz = blue ? H.z + 14 : 122; if (Math.abs(U.fbx - H.x) < 18) U.fbx = H.x + (U.x < H.x ? -24 : 24); U.tx = U.fbx; U.tz = U.fbz;
@@ -33955,7 +34007,7 @@ function synthWalk(g) {
   } catch (err) { return null; }
   return { key: 'walk_side', seq: [0, 1, 2, 3, 4, 5], n: 6, steps: 2, contact: 0, frs };
 }
-const ASSET_V = '20261205c';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
+const ASSET_V = '20261205d';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
 function loadFrames(done) {
   const meta = window.FRAME_META || {}, data = window.FRAME_DATA || {};
   const useFiles = /^https?:/.test(location.protocol), loader = new THREE.TextureLoader();
@@ -41961,7 +42013,7 @@ function hsHandoff(U) {
 function hsHurt(o, dmg, byPlayer, from) {
   if (!o || !o.alive) return;
   if (TEST && o.hp - dmg <= 0 && !o.perch && o.team === hsDefT()) { const zi = hsZoneI(o.x, o.z), Z = HS.atkZ || {}; if (zi > 0 && !Z[zi]) HS.dieBehind = (HS.dieBehind || 0) + 1; }
-  o.hp -= dmg; if (o.hp <= 0) hsDie(o, byPlayer);
+  o.hp -= dmg * (o.real ? chInd(o.real).def : 1); if (o.hp <= 0) hsDie(o, byPlayer);
 }
 
 function hsCover(ax, az, bx, bz) {
@@ -42000,7 +42052,7 @@ function hsShoot(o, t) {
   o.atk = 0.5; o.hx = (t.x - o.x) / d; o.hz = (t.z - o.z) / d;
   const T = hsFlightT(d, o.w !== 'xbow'), H = o.w === 'xbow' ? Math.min(14, d * 0.06) : Math.min(40, d * 0.18);
   hsArrowFx(o, t.x, t.z, H, T);
-  const vb = o.perch, acc = (o.w === 'xbow' ? 0.28 : 0.2) * (vb ? 1.25 : 1) * (o.w === 'shield' ? 0 : 1);
+  const vb = o.perch, acc = (o.w === 'xbow' ? 0.28 : 0.2) * (vb ? 1.25 : 1) * (o.w === 'shield' ? 0 : 1) * chUnit(o.U).bu * chUnit(o.U).bow;
   const drop = clamp(1 - d / 240, 0.3, 1);
   HS.later.push([HS.t + T, () => {
     if (!o.alive || !t.alive || !hsShotOk(o, t)) return;
@@ -42649,7 +42701,7 @@ function hsSim(dt) {
     // 白兵（門の中・突破のあと）
     if (!o.arch && o.cd <= 0 && U.confT <= 0) {
       const t = hsPickTarget(o); const dd = t ? Math.hypot(t.x - o.x, t.z - o.z) : 99;
-      if (t && dd < 2.4) { o.cd = rand(1.1, 1.8); o.atk = 0.4; hsHurt(t, 1, false); }
+      if (t && dd < 2.4) { o.cd = rand(1.1, 1.8) / chUnit(U).bu; o.atk = 0.4; hsHurt(t, 1, false); }
     }
   }
   if (k === 0) { hgSep(HS.px); for (const o of HS.px) if (o.alive && !o.real && !o.perch && o.lx != null && hsWet(o.x, o.z) && !hsWet(o.lx, o.lz)) { o.x = o.lx; o.z = o.lz; o.y = hsH(o.x, o.z); } }   // 押し合いでも堀へ落ちない
@@ -42659,7 +42711,7 @@ function hsSim(dt) {
     for (const o of U.mem) if (o.alive) { if (o.perch) { px += o.x; pz += o.z; pn++; } else { sx += o.x; sz += o.z; n++; } }
     if (n) { U.x = sx / n; U.z = sz / n; } else if (pn) { U.x = px / pn; U.z = pz / pn; }
     U.up = U.mem.filter(o => o.alive).length;
-    if (U.up < U.n * 0.22 && U.st !== 'rout' && U.st !== 'gone') { U.st = 'rout'; U.tx = U.team === hsAtkT() ? U.x : U.x; U.tz = U.team === hsAtkT() ? U.z - 40 : U.z + 20; }
+    if (U.up < U.n * (chUnit(U).rt / 100 + chUnit(U).ret * 0.4) && U.st !== 'rout' && U.st !== 'gone') { U.st = 'rout'; U.tx = U.team === hsAtkT() ? U.x : U.x; U.tz = U.team === hsAtkT() ? U.z - 40 : U.z + 20; }
     if (U.up <= 0) U.st = 'gone';
     if (U.lead && isUp(U.lead) && U.lead.hsOff) {
       const p = U.lead.s.position, [dx, dz] = U.lead.hsOff;
@@ -42686,7 +42738,7 @@ function hsHealTick(dt) {
       if (!o.alive || !o.medic) continue;
       let foe = false; for (const e of (o.team === 'blue' ? HS.O : HS.B)) { if (e.alive && Math.hypot(e.x - o.x, e.z - o.z) < 25) { foe = true; break; } }
       if (foe) continue;
-      for (const q of U.mem) if (q.alive && q !== o && q.hp < q.hpMax && Math.hypot(q.x - o.x, q.z - o.z) < 8) { q.hp = Math.min(q.hpMax, q.hp + dt * 0.6); break; }
+      for (const q of U.mem) if (q.alive && q !== o && q.hp < q.hpMax && Math.hypot(q.x - o.x, q.z - o.z) < 8) { q.hp = Math.min(q.hpMax, q.hp + dt * 0.6 * chUnit(U).hl); break; }
     }
   }
 }
@@ -42749,12 +42801,13 @@ function hsSyncO(e, o) {
 function hsLead(e, o, dt) {   // 名のある隊長：立ち尽くさず、隊の前の列のすぐ後ろへ動いて率いる。目の前の敵は自分で突く
   const U = o.U; if (!U || (U.confT > 0 && Math.random() < 0.5)) return;
   if ((o.ldT = (o.ldT || 0) - dt) <= 0) { o.ldT = 0.6; let cx = 0, cz = 0, n = 0; for (const q of U.mem) if (q.alive && !q.named && !q.perch && !q.arch) { cx += q.x; cz += q.z; n++; }
-    const f = hsNearFoe(o, 30); o.lf = f; if (n) { cx /= n; cz /= n; } else { cx = U.x + (e.hsOff ? e.hsOff[0] : 0); cz = U.z + (e.hsOff ? e.hsOff[1] : 0); }
-    if (f) { const d = Math.hypot(f.x - cx, f.z - cz) || 1; o.lx = cx + (f.x - cx) / d * Math.min(d - 3, 4); o.lz = cz + (f.z - cz) / d * Math.min(d - 3, 4); } else { o.lx = cx + (U.team === hsAtkT() ? 2 : -2); o.lz = cz + (U.team === hsAtkT() ? 2 : -2); }
+    const chI = chInd(e), chF = chFr(chI.front * 2); let f = hsNearFoe(o, 30 * chF); o.lf = f; if (n) { cx /= n; cz /= n; } else { cx = U.x + (e.hsOff ? e.hsOff[0] : 0); cz = U.z + (e.hsOff ? e.hsOff[1] : 0); }
+    if (f) { const d = Math.hypot(f.x - cx, f.z - cz) || 1; o.lx = cx + (f.x - cx) / d * Math.min(d - 3, 4 * chF); o.lz = cz + (f.z - cz) / d * Math.min(d - 3, 4 * chF); } else { o.lx = cx + (U.team === hsAtkT() ? 2 : -2); o.lz = cz + (U.team === hsAtkT() ? 2 : -2); }
+    if (chI.tend) { const T = chTendTick(e, o, 0.6, true); if (T && T.go) { o.lx = T.x; o.lz = T.z; o.lf = null; } else if (T) { o.lx = o.x; o.lz = o.z; o.lf = null; } }
     const r = hsRoute(o, o.lx, o.lz); o.lx = r[0]; o.lz = r[1]; }
   const f = o.lf && o.lf.alive ? o.lf : null, dx = (o.lx == null ? o.x : o.lx) - o.x, dz = (o.lz == null ? o.z : o.lz) - o.z, d = Math.hypot(dx, dz);
   if (d > 0.5) { const s = Math.min(d, 2.2 * dt); o.x += dx / d * s; o.z += dz / d * s; o.y = hsH(o.x, o.z); e.moving = true; o.hx = dx / d; o.hz = dz / d; HS.ldMove = (HS.ldMove || 0) + s; } else e.moving = false;
-  if (f) { const fd = Math.hypot(f.x - o.x, f.z - o.z) || 1; if (d <= 0.5 || fd < 6) { o.hx = (f.x - o.x) / fd; o.hz = (f.z - o.z) / fd; } if (fd < 2.4 && (o.cd = (o.cd || 0) - dt) <= 0) { o.cd = rand(1.2, 1.9); e.sgkAct = { k: 'stab', t: 0 }; hsHurt(f, 1, false); } }
+  if (f) { const fd = Math.hypot(f.x - o.x, f.z - o.z) || 1; if (d <= 0.5 || fd < 6) { o.hx = (f.x - o.x) / fd; o.hz = (f.z - o.z) / fd; } if (fd < 2.4 && (o.cd = (o.cd || 0) - dt) <= 0) { o.cd = rand(1.2, 1.9) / chInd(e).bu; e.sgkAct = { k: 'stab', t: 0 }; hsHurt(f, 1, false); } }
   if (!o.arch) hsKeepOffWall(o); }
 function hsBrain(e, dt) {
   if (!HS.on || !e.hs) return false;

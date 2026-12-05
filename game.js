@@ -8181,7 +8181,7 @@ function hgNearCn(x, z, r) { const out = []; const M = HG.grid, cx = Math.floor(
 const VT_STAT = { arrow: [0, 0], melee: [0, 0] };
 function vitalRoll(kind, att) {
   const k = att && typeof att === 'object' ? chKey(att) : null, a = k && CH_ST[k], w = a ? a[0] : CH_MOB[0];
-  const p = (kind === 'arrow' ? 0.04 : 0.03) * (w / 70) * (k === 'fumi' && kind === 'arrow' ? 1.5 : 1), st = VT_STAT[kind] || (VT_STAT[kind] = [0, 0]);
+  const p = (kind === 'arrow' ? 0.04 : 0.03) * Math.min(1.5, w / CH_MOB[0]) *   /* ふつうの兵の武勇で約4%・約3%（名のある者は武勇で増える、上限1.5倍） */ (k === 'fumi' && kind === 'arrow' ? 1.5 : 1), st = VT_STAT[kind] || (VT_STAT[kind] = [0, 0]);
   st[0]++; if (Math.random() < p) { st[1]++; return true; } return false;
 }
 let vitalPopT = 0;

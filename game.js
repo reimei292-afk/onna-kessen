@@ -38659,7 +38659,8 @@ function updateEnemies(dt) {
     e.mk.position.set(p.x, top + (e.hp < e.hpMax ? 0.5 : 0.32), p.z);
     if (e.wmk && e.wounded) e.wmk.position.set(p.x, top + 0.74, p.z);
     if (KS2.on && e.ks2 && !e.ks2Bar) { if (e.bg.visible) e.bg.visible = e.fg.visible = false; }   // 決戦2：近い者だけ（遠くの棒は描かない）
-    else if (e.hp < e.hpMax || (KS2.on && e.ks2Bar) || ((HS.on || HG.on) && (e.hs || e.hg) && Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 22)) {   // 蓮見城・平原・拠点：近くの者は頭の上に体力の棒
+    else if ((HS.on || HG.on) && (e.hs || e.hg) && !(e.hp < e.hpMax) && !((Math.hypot(p.x - player.pos.x, p.z - player.pos.z) + 1e-9) > 3 && Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 22)) { if (e.bg.visible) e.bg.visible = e.fg.visible = false; }
+    else if (e.hp < e.hpMax || (KS2.on && e.ks2Bar) || ((HS.on || HG.on) && (e.hs || e.hg))) {   // 蓮見城・平原・拠点：近くの者は頭の上に体力の棒
       const f = Math.max(0, e.hp / e.hpMax);
       e.bg.visible = e.fg.visible = true;
       e.bg.position.set(p.x, top + 0.25, p.z);

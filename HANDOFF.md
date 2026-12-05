@@ -4,7 +4,7 @@
 - repo: https://github.com/reimei292-afk/onna-kessen （作業コピー: /workspace/repo_onna）
 - live: https://reimei292-afk.github.io/onna-kessen/ （GitHub Pages、main へ push で数分後に反映）
 - 現在のバージョン: `20261112a`
-- 2026-12-05：jp15・jp19・jp28 の見た目だけ差し替え（ASSET_V `20261205a`）。名前・性格・身長・声・骨格Wは維持。銀のティアラは後ろ以外。横と斜めは左向き。歩き・突き・お辞儀の古い写真は外し、歩きは横写真から作る。
+- 2026-12-05：jp15・jp19・jp28 の見た目だけ差し替え（ASSET_V `20261205b`）。名前・性格・身長・声・骨格Wは維持。銀のティアラは後ろ以外。横と斜めは左向き。歩き・突き・お辞儀の古い写真は外し、歩きは横写真から作る。
 - **公開手順**
   1. `game.js` の `ASSET_V` と `index.html` の全 `?v=` を同じ新しい値に揃えて上げる（例 `sed -i 's/20261018k/20261018l/g' index.html game.js`）。片方だけだとキャッシュで古いJSが混ざる。`v.txt` も同じ値。
   2. `node --check game.js`

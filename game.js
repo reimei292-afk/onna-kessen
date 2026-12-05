@@ -7479,7 +7479,8 @@ function hgPxBillboard(G, o, px, py, pz, camYaw, rzR) {
   const h = G.h * hk, bw = h * asp, flip = (pv.v === 'front' || pv.v === 'back') ? 1 : pv.flip;
   const off = (0.5 - ax) * bw * flip, rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
   Q.position.set(px + rx * off, py, pz + rz * off);
-  Q.rotation.set(0, camYaw, rzR || 0, 'XYZ');
+  const cp = camera.position, el = Math.atan2(cp.y - (py + h * 0.55), Math.hypot(cp.x - px, cp.z - pz) || 0.01), tl = Math.max(0, Math.min(1.0, el * 0.75));   // 上から見下ろしても薄い板に見えないよう、絵を少しカメラへ起こす（足元は地面のまま）
+  Q.rotation.set(tl, camYaw, rzR || 0, 'YXZ');
   Q.scale.set(bw * flip, h, 1);
   Q.updateMatrix();
   hgPxPut(G, o, Q, slot ? pv.v : 'front');
@@ -8035,7 +8036,7 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
   const [ox, oz] = e.hgOff || [0, 0], rx = U.fz, rz = -U.fx; hgGo(e, U.x + rx * ox + U.fx * oz, U.z + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
 // ---- 近くの者：本物の NPC（絵と同じ娘・同じ場所で入れ替わる） ----
 function hgPromote(o) { const U = o.U, e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, undefined); if (!e) return null;
-  e.hg = true; e.hgO = o; e.hgU = U; e.hp = e.hpMax = Math.max(1, o.hp); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
+  e.hg = true; e.hgO = o; e.hgU = U; e.hp = Math.max(1, o.hp); e.hpMax = Math.max(e.hp, o.hpMax || 5); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
   if (o.team === 'orange') e.ks2Cn = true; if (o.prof) { e.prof = o.prof; e.P = PERS[o.prof.pers] || e.P; } else { if (o.team === 'orange') e.prof.name = ks2Name('cn'); o.prof = e.prof; }
   if (o.arch) { e.kind = 'archer'; e.ammo = 99; } else if (o.w === 'spear') { e.yari = true; makeYari(e); }
   else { e.hgW = o.w; if (o.w === 'dao') e.nagi = true; if (o.w === 'shield') { e.sgkShield = true; const m = ks2ShMesh(true); m.position.set(0, 0.66, 0.42); e.s.add(m); } if (o.w === 'boom') { const m = hgBmMesh(); m.scale.setScalar(1.5); m.rotation.set(-1.3, 0, 0.4); m.position.set(0.3, 1.05, 0.22); e.s.add(m); } }   // 大刀（写真の薙刀）・投げナイフ・ブーメラン・盾
@@ -38658,7 +38659,7 @@ function updateEnemies(dt) {
     e.mk.position.set(p.x, top + (e.hp < e.hpMax ? 0.5 : 0.32), p.z);
     if (e.wmk && e.wounded) e.wmk.position.set(p.x, top + 0.74, p.z);
     if (KS2.on && e.ks2 && !e.ks2Bar) { if (e.bg.visible) e.bg.visible = e.fg.visible = false; }   // 決戦2：近い者だけ（遠くの棒は描かない）
-    else if (e.hp < e.hpMax || (KS2.on && e.ks2Bar)) {
+    else if (e.hp < e.hpMax || (KS2.on && e.ks2Bar) || ((HS.on || HG.on) && (e.hs || e.hg) && Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 22)) {   // 蓮見城・平原・拠点：近くの者は頭の上に体力の棒
       const f = Math.max(0, e.hp / e.hpMax);
       e.bg.visible = e.fg.visible = true;
       e.bg.position.set(p.x, top + 0.25, p.z);
@@ -41541,14 +41542,14 @@ function hsUnit(name, team, x, z, n, af, opt) {
   opt = opt || {};
   const U = Object.assign({ name, team, x, z, tx: x, tz: z, fx: 0, fz: team === hsAtkT() ? 1 : -1, n, mem: [], mor: 100, st: 'hold', lead: null, lk: null,
     up: n, role: opt.role || '', confT: 0, goT: 0, formed: true, nextVol: rand(4, 10), tgtU: null, tgtT: 0, flag: null }, opt);
-  U.cols = Math.max(12, Math.round(Math.sqrt(n) * 2.1));
+  U.cols = Math.max(8, Math.round(Math.sqrt(n) * 1.3)); U.arcFrom = Math.ceil(n * (1 - af) - 1e-6);   // 何列もの厚い隊列。弓は近接の列の後ろ
   (team === 'blue' ? HS.UB : HS.UO).push(U);
   for (let i = 0; i < n; i++) hsAdd(U, x, z, { arch: i >= n * (1 - af), medic: !!(opt.medic && i < 4), w: opt.w });
   hsSlotAll(U); return U;
 }
 function hsSlot(U, i) {
   const cols = U.cols || 12, r = Math.floor(i / cols), c = i % cols, sp = HG_GAPX;
-  const ox = (c - (cols - 1) / 2) * sp, oz = (U.team === hsAtkT() ? -1 : 1) * (r * HG_GAPZ + 0.8);
+  const ox = (c - (cols - 1) / 2) * sp, oz = (U.team === hsAtkT() ? -1 : 1) * (r * HG_GAPZ + 0.8 + (U.arcFrom != null && i >= U.arcFrom ? 5 : 0));
   return [U.x + ox, U.z + oz];
 }
 function hsSlotAll(U) { for (const o of U.mem) { if (o.perch) continue; const [sx, sz] = hsSlot(U, o.slot); o.x = sx; o.z = sz; o.ox = sx - U.x; o.oz = sz - U.z; o.y = hsH(sx, sz); } }
@@ -41557,9 +41558,9 @@ function hsMk(k, U, dx, dz) {
   const gid = typeof ks2Gid === 'function' ? ks2Gid(k) : k, N = typeof KS2_NM !== 'undefined' ? KS2_NM[k] : null; if (!N) return null;
   const e = ks2Mk(U.x + dx, U.z + dz, 'mob', 'blue', gid, { name: N[0], pers: N[1], cm: N[2], vv: 1 }); if (!e) return null;
   e.hs = true; e.hsU = U; e.hsK = k; e.hsOff = [dx, dz]; e.ks2Named = k; e.ks2Title = e.ukTag = HS_TITLE[k] || N[0]; e.ks2Vk = (typeof KS2_VK !== 'undefined' && KS2_VK[k]) || k;
-  e.hp = e.hpMax = 10; e.passive = true; e.kneel = false; e.seated = false; e.yari = true;
+  e.hp = e.hpMax = 5; e.passive = true; e.kneel = false; e.seated = false; e.yari = true;
   HS.by[k] = e; HS.real.push(e);
-  const o = { team: 'blue', U, x: U.x + dx, z: U.z + dz, y: hsH(U.x + dx, U.z + dz), hp: 10, hpMax: 10, alive: true, arch: k === 'fumi' || k === 'sumi', w: 'spear', real: e, named: true, hx: 0, hz: 1, hold: 0, medic: k === 'kujo' };
+  const o = { team: 'blue', U, x: U.x + dx, z: U.z + dz, y: hsH(U.x + dx, U.z + dz), hp: 5, hpMax: 5, alive: true, arch: k === 'fumi' || k === 'sumi', w: 'spear', real: e, named: true, hx: 0, hz: 1, hold: 0, medic: k === 'kujo' };
   e.hsO = o; U.mem.push(o); HS.px.push(o); HS.B.push(o); HS.nm = HS.nm || []; HS.nm.push(o);
   (U.names || (U.names = [])).push(e);
   return e;
@@ -41804,6 +41805,7 @@ function hsHandoff(U) {
 }
 function hsHurt(o, dmg, byPlayer, from) {
   if (!o || !o.alive) return;
+  if (TEST && o.hp - dmg <= 0 && !o.perch && o.team === hsDefT()) { const zi = hsZoneI(o.x, o.z), Z = HS.atkZ || {}; if (zi > 0 && !Z[zi]) HS.dieBehind = (HS.dieBehind || 0) + 1; }
   o.hp -= dmg; if (o.hp <= 0) hsDie(o, byPlayer);
 }
 
@@ -41831,7 +41833,13 @@ function hsPickTarget(o) {
   return best;
 }
 function hsFlightT(d, bow) { return bow ? 0.35 + d / 48 : 0.25 + d / 62; }
+function hsShotOk(o, t) {   // 閉じた門・壁の向こうの者は射られない（壁・門の上に立つ者だけが的）
+  const a = hsZoneI(o.x, o.z), b = hsZoneI(t.x, t.z); if (a === b) return true;
+  const hi = Math.max(a, b), up = a > b ? o : t; if (up.perch || (up.y || 0) > hsH(up.x, up.z) + 1.5) return true;
+  const gid = hi === 1 ? ['so_s', 'so_e', 'so_w'] : hi === 2 ? ['ote1'] : hi === 3 ? ['ote2', 'ote1'] : hi === 4 ? ['ni'] : ['hon'];
+  return gid.some(id => { const G = hsGateById(id); return G && G.open; }) && Math.abs(a - b) <= 1; }
 function hsShoot(o, t) {
+  if (!hsShotOk(o, t)) { o.cd = rand(0.6, 1.2); HS.blocked = (HS.blocked || 0) + 1; return; }
   const d = Math.hypot(t.x - o.x, t.z - o.z) || 1;
   o.cd = o.w === 'xbow' ? rand(8, 14) : rand(4.5, 7);
   o.atk = 0.5; o.hx = (t.x - o.x) / d; o.hz = (t.z - o.z) / d;
@@ -41840,7 +41848,7 @@ function hsShoot(o, t) {
   const vb = o.perch, acc = (o.w === 'xbow' ? 0.28 : 0.2) * (vb ? 1.25 : 1) * (o.w === 'shield' ? 0 : 1);
   const drop = clamp(1 - d / 240, 0.3, 1);
   HS.later.push([HS.t + T, () => {
-    if (!o.alive || !t.alive) return;
+    if (!o.alive || !t.alive || !hsShotOk(o, t)) return;
     if (hsCover(o.x, o.z, t.x, t.z) && Math.random() < 0.55) return;
     if (Math.random() > acc * drop) return;
     hsHurt(t, o.w === 'xbow' ? 2 : (Math.random() < 0.35 ? 2 : 1), false);
@@ -42451,7 +42459,7 @@ function hsNearFoe(o, r) {   // 近くの敵（格子で探す。全員から無
 }
 function hsSim(dt) {
   const parts = LITE ? 4 : 3, k = (HS.sim++ % parts), sdt = dt * parts;
-  if (k === 0) hsGridBuild();
+  if (k === 0) { hsGridBuild(); const Z = HS.atkZ = {}; for (const q of (hsAtkT() === 'blue' ? HS.B : HS.O)) if (q.alive) Z[hsZoneI(q.x, q.z)] = 1; }
   for (let i = k; i < HS.px.length; i += parts) {
     const o = HS.px[i]; if (!o.alive || o.real) continue;
     const U = o.U; if (!U) continue;
@@ -42469,14 +42477,14 @@ function hsSim(dt) {
     if (o.runTo) { tx = o.runTo.x; tz = o.runTo.z; }
     // 白兵：近く（同じ曲輪）の敵へ詰め寄る。曲輪の中で守り手と寄せ手がぶつかる
     if (!o.arch && !o.medic && !o.runTo && !(o.flee > 0) && U.st !== 'rout' && !U.appr) {
-      if ((o.chT = (o.chT || 0) - sdt) <= 0) { o.chT = 0.8 + Math.random() * 0.4; const f = hsNearFoe(o, U.team === hsAtkT() ? 11 : 9); o.ch = f && hsZoneI(f.x, f.z) === hsZoneI(o.x, o.z) ? f : null; }
+      if ((o.chT = (o.chT || 0) - sdt) <= 0) { o.chT = 0.8 + Math.random() * 0.4; const zi = hsZoneI(o.x, o.z), inv = U.team === hsDefT() && HS.atkZ && HS.atkZ[zi], f = hsNearFoe(o, U.team === hsAtkT() ? 11 : inv ? 40 : 9); o.ch = f && hsZoneI(f.x, f.z) === zi ? f : null; }   // 門が破れて寄せ手が曲輪に入ったら、守りの白兵は前へ出て迎え撃つ
       const f = o.ch; if (f && f.alive) { const dd = Math.hypot(f.x - o.x, f.z - o.z); if (dd > 1.1) { tx = f.x - (f.x - o.x) / dd * 1.0; tz = f.z - (f.z - o.z) / dd * 1.0; } else { tx = o.x; tz = o.z; } sp *= 1.15; } else o.ch = null;
     }
     if (o.flee > 0) { tz += (o.team === hsDefT() ? 8 : -8); }
     if (!o.runTo || !o.runTo.direct) { const r = hsRoute(o, tx, tz); tx = r[0]; tz = r[1]; }
     const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
     if (d > 0.6) { o.x += dx / d * Math.min(d, sp * sdt); o.z += dz / d * Math.min(d, sp * sdt); o.hx = dx / d; o.hz = dz / d; }
-    else if (!o.hx && !o.hz) { o.hx = 0; o.hz = o.team === hsAtkT() ? 1 : -1; }
+    if (d <= 2.5) { const f = o.ch && o.ch.alive ? o.ch : null; let wx = 0, wz = o.team === hsAtkT() ? 1 : -1; if (f) { const fd = Math.hypot(f.x - o.x, f.z - o.z) || 1; wx = (f.x - o.x) / fd; wz = (f.z - o.z) / fd; } const k = Math.min(1, sdt * 3); o.hx = (o.hx || 0) * (1 - k) + wx * k; o.hz = (o.hz || 0) * (1 - k) + wz * k; const hn = Math.hypot(o.hx, o.hz) || 1; o.hx /= hn; o.hz /= hn; }   // 立ち止まったら敵（寄せ手の側）を向く。背を向けて立たない
     if (!o.arch) hsKeepOffWall(o);
     if (hsWet(o.x, o.z)) { if (o.lx != null && !hsWet(o.lx, o.lz)) { if (!hsWet(o.x, o.lz)) o.z = o.lz; else if (!hsWet(o.lx, o.z)) o.x = o.lx; else { o.x = o.lx; o.z = o.lz; } } }   // 水堀には入らない（横に滑るか、元の場所へ）
     else { o.lx = o.x; o.lz = o.z; }
@@ -42555,7 +42563,7 @@ function hsLod(dt) {
 function hsPromote(o) {
   if (o.real || !o.alive) return;
   const e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, o.prof || {}); if (!e) return;
-  e.hs = true; e.hsO = o; e.hsU = o.U; e.passive = true; e.kneel = false; e.seated = false; e.hp = e.hpMax = o.hp;
+  e.hs = true; e.hsO = o; e.hsU = o.U; e.passive = true; e.kneel = false; e.seated = false; e.hp = o.hp; e.hpMax = Math.max(o.hp, o.hpMax || o.hp);
   e.medic = !!o.medic; e.climber = !!(o.U && o.U.role === 'ladder');
   const un = (o.U && o.U.name) ? o.U.name : '', role = o.medic ? '【医務】' : o.arch ? '【弓】' : (o.U && o.U.role === 'ladder' ? '【梯子】' : '【兵】');
   const nm = (o.prof && o.prof.name) || (e.prof && e.prof.name) || '';
@@ -42578,6 +42586,16 @@ function hsSyncO(e, o) {
   o.x = p.x; o.z = p.z; o.y = e.baseY;
   if (e.faceWant != null) { o.hx = Math.sin(e.faceWant); o.hz = Math.cos(e.faceWant); }
 }
+function hsLead(e, o, dt) {   // 名のある隊長：立ち尽くさず、隊の前の列のすぐ後ろへ動いて率いる。目の前の敵は自分で突く
+  const U = o.U; if (!U || (U.confT > 0 && Math.random() < 0.5)) return;
+  if ((o.ldT = (o.ldT || 0) - dt) <= 0) { o.ldT = 0.6; let cx = 0, cz = 0, n = 0; for (const q of U.mem) if (q.alive && !q.named && !q.perch && !q.arch) { cx += q.x; cz += q.z; n++; }
+    const f = hsNearFoe(o, 30); o.lf = f; if (n) { cx /= n; cz /= n; } else { cx = U.x + (e.hsOff ? e.hsOff[0] : 0); cz = U.z + (e.hsOff ? e.hsOff[1] : 0); }
+    if (f) { const d = Math.hypot(f.x - cx, f.z - cz) || 1; o.lx = cx + (f.x - cx) / d * Math.min(d - 3, 4); o.lz = cz + (f.z - cz) / d * Math.min(d - 3, 4); } else { o.lx = cx + (U.team === hsAtkT() ? 2 : -2); o.lz = cz + (U.team === hsAtkT() ? 2 : -2); }
+    const r = hsRoute(o, o.lx, o.lz); o.lx = r[0]; o.lz = r[1]; }
+  const f = o.lf && o.lf.alive ? o.lf : null, dx = (o.lx == null ? o.x : o.lx) - o.x, dz = (o.lz == null ? o.z : o.lz) - o.z, d = Math.hypot(dx, dz);
+  if (d > 0.5) { const s = Math.min(d, 2.2 * dt); o.x += dx / d * s; o.z += dz / d * s; o.y = hsH(o.x, o.z); e.moving = true; o.hx = dx / d; o.hz = dz / d; HS.ldMove = (HS.ldMove || 0) + s; } else e.moving = false;
+  if (f) { const fd = Math.hypot(f.x - o.x, f.z - o.z) || 1; if (d <= 0.5 || fd < 6) { o.hx = (f.x - o.x) / fd; o.hz = (f.z - o.z) / fd; } if (fd < 2.4 && (o.cd = (o.cd || 0) - dt) <= 0) { o.cd = rand(1.2, 1.9); e.sgkAct = { k: 'stab', t: 0 }; hsHurt(f, 1, false); } }
+  if (!o.arch) hsKeepOffWall(o); }
 function hsBrain(e, dt) {
   if (!HS.on || !e.hs) return false;
   e.passive = true; e.kneel = false; e.crouch = 0; e.seated = false; if (e.knock) e.knock.set(0, 0, 0);
@@ -42602,6 +42620,7 @@ function hsBrain(e, dt) {
   if (e.climber && (e.noClimbT || 0) <= 0 && !e.perch && !(o && o.perch)) hsTryClimb(e, o, dt);
   if (e.lad) { hsSyncO(e, o); return true; }
   if (e._hsWalk) { hsSyncO(e, o); e._hsWalk = false; return true; }
+  if (o && o.named) hsLead(e, o, dt);
   if (o) { p.x = o.x; p.z = o.z; p.y = o.y || 0; e.baseY = o.y || 0; if (o.hx) e.faceWant = Math.atan2(o.hx, o.hz); }
   if (typeof sgkPose === 'function' && e.sgkAct) sgkPose(e, dt);
   return true;
@@ -42697,7 +42716,8 @@ function hsDraw() {
       const dx = cam.x - o.x, dz = cam.z - o.z; if (dx * dx + dz * dz > 380 * 380) { hsPxHide(G, o); hsZeroW(o); continue; }
       const a = Math.atan2(dx, dz);
       const py = (typeof hsSurf === 'function') ? hsSurf(o.x, o.z, o.y) : (o.y || 0);
-      if (typeof hgPxBillboard === 'function') hgPxBillboard(G, o, o.x, py, o.z, a, 0);
+      const PO = crowdPose(o, a), bx = o.x + (o.hx || 0) * PO.step, bz = o.z + (o.hz || 0) * PO.step; o._dx = bx; o._dz = bz; o._dy = -PO.dip;   // 攻撃は体ごと（踏み込み・腰・傾き）
+      if (typeof hgPxBillboard === 'function') hgPxBillboard(G, o, bx, py - PO.dip, bz, a, PO.lean);
       else { const h = G.h || 1.6, bw = h * (G.asp || 0.4); dum.position.set(o.x, py, o.z); dum.rotation.set(0, a, 0, 'XYZ'); dum.scale.set(bw, h, 1); dum.updateMatrix(); G.im.setMatrixAt(o.i, dum.matrix); }
       if (o.w) hsDrawW(o, G, a, used);
     }
@@ -42722,10 +42742,10 @@ function hsZeroW(o) {
 function hsDrawW(o, G, a, used) {
   const W = HS.W; if (!W) return;
   const PM = window.PROP_META || {}, Q = (typeof HG_Q !== 'undefined') ? HG_Q : hsDum();
-  const px = o.x, pz = o.z, y0 = o.y || 0, h = (G && G.h) || 1.6, w = h * ((G && G.asp) || 0.4), s = h / 1.6, ww = o.w;
+  const px = o._dx != null ? o._dx : o.x, pz = o._dz != null ? o._dz : o.z, y0 = (o.y || 0) + (o._dy || 0), h = (G && G.h) || 1.6, w = h * ((G && G.asp) || 0.4), s = h / 1.6, ww = o.w;
   const rx = Math.cos(a), rz = -Math.sin(a);
   if (ww === 'spear' && o.k != null && W.spear) {
-    const fight = (o.U && (o.U.st === 'fight' || o.U.st === 'adv')) || o.atk > 0, el = o.atk > 0 ? 0.05 : fight ? 0.25 : 1.25, th = o.atk > 0 ? Math.sin(o.atk / 0.4 * Math.PI) * 0.7 : 0;
+    const fight = (o.U && (o.U.st === 'fight' || o.U.st === 'adv')) || o.atk > 0, el = o.atk > 0 ? 0.05 : fight ? 0.25 : 1.25, th = o.atk > 0 ? Math.sin(o.atk / 0.4 * Math.PI) * 0.9 : 0;
     Q.position.set(px + rx * w * 0.28 + (o.hx || 0) * th, y0 + 0.95 * s, pz + rz * w * 0.28 + (o.hz || 0) * th);
     Q.rotation.set(-el, Math.atan2(o.hx || 0, o.hz || 1), 0, 'YXZ'); Q.scale.set(1, 1, 1); Q.updateMatrix();
     W.spear.setMatrixAt(o.k, Q.matrix); used.spear = Math.max(used.spear || 0, o.k + 1);
@@ -42738,7 +42758,7 @@ function hsDrawW(o, G, a, used) {
     Q.rotation.set(sh ? -0.04 : 0.35, Math.atan2(o.hx || 0, o.hz || 1), 0, 'YXZ'); Q.scale.set(s, s, s); Q.updateMatrix();
     W.xbow.setMatrixAt(o.wi, Q.matrix); used.xbow = Math.max(used.xbow || 0, o.wi + 1);
   } else if (ww === 'dao' && o.wi != null && W.nagi && PM.naginata) {
-    const ph = o.atk > 0 ? 1 - o.atk / 0.4 : -1, fight = o.U && (o.U.st === 'fight' || o.U.st === 'adv'), rzz = ph >= 0 ? 0.9 - ph * 2.3 : (fight ? 0.55 : 0.18);
+    const ph = o.atk > 0 ? 1 - o.atk / 0.4 : -1, fight = o.U && (o.U.st === 'fight' || o.U.st === 'adv'), rzz = ph >= 0 ? (ph < 0.35 ? 0.9 + ph / 0.35 * 0.7 : 1.6 - (ph - 0.35) / 0.65 * 3.2) : (fight ? 0.55 : 0.18);
     hgProp(W.nagi, o.wi, PM.naginata, px + rx * w * 0.3, y0 + 0.85 * s, pz + rz * w * 0.3, a, rzz, s * 0.9);
     used.nagi = Math.max(used.nagi || 0, o.wi + 1);
   } else if ((ww === 'knife' || ww === 'shield') && o.wi != null && W.kai && PM.kaiken) {

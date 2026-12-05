@@ -7613,7 +7613,7 @@ function kkRest(dt) {
 }
 // ---- 埋伏の毒：殿が峠の関所に近づくと、村瀬隊が敵の旗を降ろし、こちらの旗を揚げる（一度だけ） ----
 function kkMurTick() {
-  if (KT.murRev || !KT.passB || KT.ph !== 'battle') return;
+  if (KT.murRev || KT.murRevBlock || !KT.passB || KT.ph !== 'battle') return;
   const B = KT.passB, near = Math.hypot(player.pos.x - B.x, player.pos.z - B.z) < 55;
   if (!near && B.team === 'orange') return;
   KT.murRev = true; KT.murT = HG.t;
@@ -8121,7 +8121,7 @@ function hgSwing(ax, az, e, p) { if (!e || !e.alive) return; if (KT.on && KT.kk)
 // 拠点の野：隊列を崩さない。前の二列だけが前へ出て打ち合い、後ろの列は自分の場所で待つ（目の前に来た敵だけ相手にする）
 function ktEngR(U, o, eng) { const L = U.sl, d = L && o.slot * 2 + 1 < L.length ? L[o.slot * 2 + 1] : Math.floor(o.slot / (U.cols || 12)) * HG_GAPZ, row = d / HG_GAPZ; if (U.fm === 'hou') return eng ? (o.slot < (U.up || 20) * 0.4 ? 4 : 2) : 2; return eng ? (row < 1.5 ? 4 : row < 3.5 ? 2.6 : 1.8) : 2.2; }   // 正面がぶつかっても列のまま：前の二列だけが少し踏み出す
 function ktNearS(o, U, foe, eng) { const sl = hgSlot(U, o.slot); return hgNear(sl[0], sl[1], foe, ktEngR(U, o, eng)); }   // 自分の持ち場（列の枠）から届く敵だけ相手にする：追いかけて列から離れない
-function hgSim(dt) { const A = HG.px, n = A.length; if (!n) return; const parts = LITE ? 4 : 3, k = HG.sim++ % parts; if (k === 0) hgGridBuild();
+function hgSim(dt) { const A = HG.px, n = A.length; if (!n) return; const parts = (LITE ? 4 : 3) + (n > 4200 ? 1 : 0), k = HG.sim++ % parts; if (k === 0) hgGridBuild();
   for (let i = 0; i < n; i++) { const o = A[i]; if (!o.alive || o.real) continue; const U = o.U, foe = o.team === 'blue' ? 'orange' : 'blue'; if (o.atk > 0) o.atk -= dt; if (o.kn > 0) o.kn -= dt; if (o.reT > 0) o.reT -= dt;
     if (o.hold > 0) { o.hold -= dt; const D = HG.duel; if (D && !o.ringX) { const dx = o.x - D.x, dz = o.z - D.z, d = Math.hypot(dx, dz) || 1; if (d < 7) { o.x += dx / d * Math.min(7 - d, 2.5 * dt); o.z += dz / d * Math.min(7 - d, 2.5 * dt); } } hgTankPush(o, 0.45); continue; }   // 一騎打ちのまわりは場をあけて見守る
     if (U.st === 'surr' || HG.surr) { hgTankPush(o, 0.45); continue; }

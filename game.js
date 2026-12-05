@@ -6998,7 +6998,7 @@ function ktUnits(dt) {
     } else {
       F = ktFoe(U, 90); const fd = F ? Math.hypot(F.x - U.x, F.z - U.z) : 1e9;
       const back = O && O.k === 'back', cover = O && O.k === 'cover' && O.V && O.V.st !== 'gone';
-      const fightR = back ? 8 : cover ? 14 : U.reinT > HG.t ? 12 : 24;
+      const fightR = back ? -1 : cover ? 14 : U.reinT > HG.t ? 12 : 24;
       if (F && fd < fightR) { const C = ktBody(F), cx = C[0] - U.x, cz = C[1] - U.z, d = Math.hypot(cx, cz) || 1; U.st = 'fight'; U.fd = Math.max(0, d - C[2]); const push = ((U.mor - (F.mor || 50)) / 100) * 0.7 * dt, close = d - C[2] - 3; U.tx = U.x + cx / d * (push * 20 + close); U.tz = U.z + cz / d * (push * 20 + close); }   // 隊の前列を敵の隊の体の手前（槍の届く間合い）で止める：隊どうしが重ならない
       else if (cover) { const V = O.V, VF = V.F || F; const bx = V.team === 'blue' ? 0 : 0, bz = V.team === 'blue' ? -1 : 1; let ax = -V.fx || bx, az = -V.fz || bz; U.tx = V.x + ax * 28; U.tz = V.z + az * 28; U.st = Math.hypot(U.tx - U.x, U.tz - U.z) > 14 ? 'march' : 'support'; if (VF) U.aim = { x: VF.x, z: VF.z }; }
       else if (O && O.k === 'flank' && O.V && O.V.st !== 'gone' && O.V.up > 0) { const T = O.V, A = O.A; let lx = T.fz, lz = -T.fx; const sd = Math.sign((U.x - T.x) * lx + (U.z - T.z) * lz) || 1; U.tx = T.x + lx * sd * 14 - T.fx * 4; U.tz = T.z + lz * sd * 14 - T.fz * 4; if (Math.hypot(U.tx - U.x, U.tz - U.z) < 8) { U.tx = T.x; U.tz = T.z; } U.st = 'march'; }

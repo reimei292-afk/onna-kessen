@@ -7525,7 +7525,7 @@ function kkStart() {
   // 埋伏の毒：峠の関所の守りに紛れた日本の侍女（見た目は日本の侍女のまま、旗を揚げ直すまでは敵）
   const P6 = kkB('k6'); KT.passB = P6;
   const M = ktUnit('寝返り隊', 'orange', P6.x + 8, P6.z + 10, 150, mixBal, { role: 'gar', kind: 'gar', mur: true, jpLook: true });
-  M.base = P6; M.st = 'hold'; M.fm = 'hou'; KT.murU = M; for (const o of M.mem) o.mur = true; hgSlotAll(M);
+  M.base = P6; M.st = 'hold'; M.fm = 'hou'; if (!isFinite(M.fx)) M.fx = 0; if (!isFinite(M.fz)) M.fz = -1; KT.murU = M; for (const o of M.mem) o.mur = true; hgSlotAll(M);
   { const e = ks2Mk(P6.x + 8, P6.z + 14, 'mob', 'orange', ks2Gid('midori'), { name: '村瀬 碧', pers: '好戦的', cm: 164, vv: 1 });
     if (e) { e.hg = true; e.hgU = M; e.hgK = 'midori'; e.hgOff = [0, 4]; e.ks2Named = 'midori'; e.ks2Vk = 'midori'; e.kkMurLead = true; e.kkTag = e.ks2Title = e.ukTag = '寝返り隊 隊長 村瀬'; e.hp = e.hpMax = 5; HG.real.push(e);
       const q = { team: 'orange', U: M, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, mur: true, hx: 0, hz: -1, hold: 0 }; e.hgO = q; HG.nm.push(q); M.lead = e; KT.mur = e; } }
@@ -8523,7 +8523,8 @@ function hgBrain(e, dt) { if (!HG.on || !e.hg) return false; const p = e.s.posit
   if (U.st === 'fall' && U.lead === e) { hgGo(e, U.fbx, U.fbz, e.hgRide ? 6.5 : 3, dt); return true; }   // 後退は隊長が先に立って導く（馬は速い）
   const chI = chInd(e); if (chI.tend && U.st !== 'rout') { const q = e.chP || (e.chP = { team: e.team, alive: true, hold: 0, hp: 5, hpMax: 5 }); q.x = p.x; q.z = p.z; const T = chTendTick(e, q, dt, false); if (T) { if (T.go) hgGo(e, T.x, T.z, 2.6, dt); else { e.moving = false; e.faceWant = Math.atan2(T.x - p.x, T.z - p.z); } return true; } }   // 九条：傷ついた味方のもとへ
   const fo = chI.front && U.st === 'fight' && U.F ? (chI.front > 0 ? chI.front * 32 : chI.front * 24) : 0;   // 久遠・氷室・白石は前列のすぐ後ろまで。前列より前へは出さない
-  const [ox, oz0] = e.hgOff || [0, 0], oz = (chI.front > 0 ? Math.min(-3, oz0 + fo) : oz0 + fo), rx = U.fz, rz = -U.fx; hgGo(e, U.x + rx * ox + U.fx * oz, U.z + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
+  const [ox, oz0] = e.hgOff || [0, 0], oz = (chI.front > 0 ? Math.min(-3, oz0 + fo) : oz0 + fo), rx = U.fz, rz = -U.fx; if (!isFinite(U.x + rx * ox + U.fx * oz) || !isFinite(U.z + rz * ox + U.fz * oz)) { e.moving = false; return true; }   // 隊の向きがまだ無い：位置を NaN にしない
+  hgGo(e, U.x + rx * ox + U.fx * oz, U.z + rz * ox + U.fz * oz, e.hgRide ? (U.kind === 'cav' ? 8.5 : 6.5) : 2.6, dt); if (!e.moving) e.faceWant = Math.atan2(U.fx, U.fz); return true; }
 // ---- 近くの者：本物の NPC（絵と同じ娘・同じ場所で入れ替わる） ----
 function hgPromote(o) { const U = o.U, e = ks2Mk(o.x, o.z, o.arch ? 'archer' : 'mob', o.team, o.gid, undefined); if (!e) return null;
   e.hg = true; e.hgO = o; e.hgU = U; e.hp = Math.max(1, o.hp); e.hpMax = Math.max(e.hp, o.hpMax || 5); e.hgCd = rand(0.3, 1.5); e.figH = e.figH || 1.6; e.s.rotation.y = e.face = e.faceWant = Math.atan2(o.hx || U.fx, o.hz || U.fz);
@@ -39370,7 +39371,7 @@ function updateArrows(dt) {
       if (a.team !== 'player' && e.team === a.team) continue;
       const epx = e.cvWalk ? (e.wx != null ? e.wx : e.s.position.x) : e.s.position.x;
       const epz = e.cvWalk ? (e.wz != null ? e.wz : e.s.position.z) : e.s.position.z;
-      const epy = e.cvWalk ? (e.wy != null ? e.wy : e.baseY) : e.baseY;
+      const epy = e.cvWalk ? (e.wy != null ? e.wy : e.baseY) : Math.max(e.baseY || 0, e.s.position.y || 0);
       const t = clamp(((epx - p0.x) * sx + (epz - p0.z) * sz) / sl, 0, 1);
       const cx = p0.x + sx * t, cz = p0.z + sz * t;
       const d = Math.hypot(cx - epx, cz - epz);
@@ -39709,7 +39710,7 @@ function pickTarget() {
     const ex = e.s.position.x - o.x, ez = e.s.position.z - o.z;
     const t = (ex * rayDir.x + ez * rayDir.z) / hl2;
     if (t <= 0 || t > bt) continue;
-    const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t - e.baseY;
+    const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t - Math.max(e.baseY || 0, e.s.position.y || 0);   // 輿・櫓の上など、体の位置が足場より高い者も
     if (Math.hypot(cx, cz) < 0.35 && y > 0 && y < e.figH * (1 - 0.38 * e.crouch) + 0.1) { best = e; bt = t; }
   }
   if (HG.on) { const r = hgPickLive(o, rayDir, bt); if (r) best = r; } if (FRF.on) { const r = frfPickLive(o, rayDir, bt); if (r) best = r; } if (HS.on) { const r = hsPickLive(o, rayDir, bt); if (r) best = r; }
@@ -39717,7 +39718,7 @@ function pickTarget() {
   // 倒れている侍女（腰の位置の高さの面との交点で判定）
   if (rayDir.y < -0.02) {
     for (const b of bodies) {
-      const hp = _v.set(b.s.position.x + Math.sin(b.fallYaw || 0) * b.figH * 0.45, b.baseY + 0.05, b.s.position.z + Math.cos(b.fallYaw || 0) * b.figH * 0.45);
+      const hp = _v.set(b.s.position.x + Math.sin(b.fallYaw || 0) * b.figH * 0.45, Math.max(b.baseY || 0, b.s.position.y || 0) + 0.05, b.s.position.z + Math.cos(b.fallYaw || 0) * b.figH * 0.45);
       const t = (hp.y - o.y) / rayDir.y;
       if (t <= 0 || t > 60) continue;
       if (Math.hypot(o.x + rayDir.x * t - hp.x, o.z + rayDir.z * t - hp.z) < 0.7) return b;
@@ -43557,9 +43558,8 @@ function hsLiveFake(p) {
   return { hsFake: 1, hsO: p, hsU: p.U, state: p.alive ? 'idle' : 'down', team: p.team, spr: G && G.spr, prof: p.prof, P: p.prof, ukTag: p.prof.name, hp: p.hp, hpMax: p.hpMax, figH: 1.6 };
 }
 function hsPickBody(c, d) {
-  if (!HS.on || !HS.px || d.y > -0.02) return null; const t = (0.25 - c.y) / d.y; if (t <= 0 || t > 70) return null;
-  const x = c.x + d.x * t, z = c.z + d.z * t; let best = null, bd = 1.1;
-  for (const o of HS.dead || []) { if (o.real) continue; const q = Math.hypot(o.x - x, o.z - z); if (q < bd) { bd = q; best = o; } }
+  if (!HS.on || !HS.px || d.y > -0.02) return null; let best = null, bd = 1.1;
+  for (const o of HS.dead || []) { if (o.real) continue; const t = (0.25 + (o.y || 0) - c.y) / d.y; if (t <= 0 || t > 70) continue; const q = Math.hypot(c.x + d.x * t - o.x, c.z + d.z * t - o.z); if (q < bd) { bd = q; best = o; } }   // 城壁の上の体も（その高さで交わる点）
   return best ? hsLiveFake(best) : null;
 }
 function hsHoverHtml(t, pic) {

@@ -2375,6 +2375,7 @@ const Sfx = {
   FLUTE_MEL: [[7, 1], [7, .5], [9, .5], [7, 1], [5, 1], [2, 1], [0, 1], [2, 2], [5, 1], [7, 1], [9, 1], [12, 1], [9, 2], [7, 2],
               [12, 1], [12, .5], [14, .5], [12, 1], [9, 1], [7, 1], [9, .5], [7, .5], [5, 1], [2, 1], [0, 1], [2, 1], [5, 1], [7, 1], [5, 2], [null, 2]],
   fluteNote(f, t, dur, vel) {
+    return;   // 笛の音楽は廃止（BGM は下の BGM 表で差し替える）
     const c = this.ctx, F = this.fl;
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f;
     const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2; const g2 = c.createGain(); g2.gain.value = 0.12;
@@ -2390,6 +2391,7 @@ const Sfx = {
     for (const n of [o, o2, vib]) { n.start(t); n.stop(t + dur + 0.05); } s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
   },
   flute(pos, combat) {
+    return;   // 笛の音楽は廃止
     const c = this.ctx; if (!c) return; const F = this.fl;
     if (!F.out) {
       F.out = c.createGain(); F.out.gain.value = 0; F.lp = c.createBiquadFilter(); F.lp.type = 'lowpass'; F.lp.frequency.value = 8000;
@@ -2423,7 +2425,7 @@ const Sfx = {
     for (const [f, d] of n) { this.tone('sine', f, f * 0.998, 1.4, 0.16, d); this.tone('sine', f * 2, f * 2, 0.6, 0.03, d); }
   },
   // 波の開始の合図（太鼓の代わりに笛の短い呼び）
-  fluteCall() { if (typeof CV !== 'undefined' && CV.on) return;
+  fluteCall() { return; if (typeof CV !== 'undefined' && CV.on) return;
     const c = this.ctx; if (!c || !this.fl.out) return; const t = c.currentTime + 0.05;
     [[7, .15], [9, .15], [12, .5]].reduce((tt, [n, d]) => { this.fluteNote(587.33 * Math.pow(2, n / 12), tt, d, 0.4); return tt + d; }, t);
   },
@@ -3405,7 +3407,7 @@ function ks2Remain() { const c = ks2Counts(), A = c.A; return `南${A.S} 東${A.
 function ks2Label() { const c = ks2Counts(), P = { march: '進軍', deploy: '布陣（総攻撃の合図を）', siege: '攻城', keep: '本丸', won: '開城' }[KS2.ph] || ''; return `決戦2「白壁城」 ${P}　攻 ${c.a}　守 ${c.d}`; }
 // ---- 行進曲（笛と太鼓・この場で作る短い曲） ----
 const KS2_TUNE = [[67, 1], [72, 1], [74, 1], [76, 2], [74, 1], [72, 1], [74, 2], [67, 2], [69, 1], [71, 1], [72, 1], [74, 1], [76, 2], [79, 2], [77, 1], [76, 1], [74, 1], [72, 1], [74, 2], [71, 2], [72, 4]];
-function ks2Music(dt) { const c = Sfx.ctx; if (!c || (KS2.ph !== 'march' && KS2.ph !== 'deploy')) return; const fl = KS2.by.flute, d = fl && isUp(fl) ? Math.hypot(fl.s.position.x - player.pos.x, fl.s.position.z - player.pos.z) : 999; if (d > 70) return; const g = 0.16 * (1 - d / 70);
+function ks2Music(dt) { return; const c = Sfx.ctx; if (!c || (KS2.ph !== 'march' && KS2.ph !== 'deploy')) return; const fl = KS2.by.flute, d = fl && isUp(fl) ? Math.hypot(fl.s.position.x - player.pos.x, fl.s.position.z - player.pos.z) : 999; if (d > 70) return; const g = 0.16 * (1 - d / 70);
   KS2.mT = (KS2.mT || 0) - dt; if (KS2.mT > 0) return; const beat = 0.32, N = KS2_TUNE[KS2.mi = ((KS2.mi || 0) + 1) % KS2_TUNE.length], f = 440 * Math.pow(2, (N[0] - 69) / 12); KS2.mT = beat * N[1];
   Sfx.tone('sine', f, f * 1.003, beat * N[1] * 0.9, g, 0); Sfx.tone('triangle', f * 2, f * 2, beat * N[1] * 0.5, g * 0.12, 0); if (KS2.mi % 2 === 0) Sfx.noiseBurst(0.09, 'lowpass', 500, 120, g * 2.2, 1, 0); if (KS2.mi % 4 === 0) Sfx.tone('sine', 110, 55, 0.18, g * 2.5, 0); }
 function ks2Chat(dt) { if ((KS2.chatT -= dt) > 0) return; KS2.chatT = rand(3, 6); const L = KS2.live.blue.filter(e => !e.ks2Named && Math.hypot(e.s.position.x - player.pos.x, e.s.position.z - player.pos.z) < 30); if (!L.length) return; const e = L[(Math.random() * L.length) | 0];
@@ -7703,7 +7705,7 @@ const CH_ST = { king: [80, 55, 62, 40, 88], sanjo: [62, 70, 68, 55, 82], ojou: [
 // 性格：front=前へ出る(+)/控える(-)、ret=退く判断を早める(+)/遅らせる(-)、tend=負傷者のもとへ、calm=怒鳴らない、fast=足、bow=弓
 const CH_Q = { sec2: { ret: 0.08, front: -0.25 }, shizuka: { front: 0.25 }, shinobu: { front: 0.25 }, kujo: { front: -0.3, tend: 1 }, reika: { ret: -0.08, front: 0.2 }, ojou: { calm: 1 }, omiya: { fast: 1.12, aid: 1.5 }, fumi: { bow: 0.08 } };
 const CH_OFF = /[?&]chOff=1/.test(location.search);
-const CH_N = { tight: 1, gap: 1, rg: 1, bu: 1, bow: 1, ret: 0, flk: 1, prs: 0, aidK: 1, mr: 1, rr: 1, rt: 22, hl: 1, front: 0, spd: 1, aid: 1, calm: false };
+const CH_N = { tight: 1, gap: 1, rg: 1, bu: 1, bow: 1, ret: 0, flk: 1, prs: 0, aidK: 1, mr: 1, rr: 1, rt: 22, hl: 1, front: 0, spd: 1, aid: 1, calm: false, def: 1, tend: false };
 function chKey(e) { return e ? (e.hgK || e.hsK || e.ks2Named || null) : null; }
 function chUnit(U) {   // 隊の能力：隊長の値が基本。副官や名のある者は魅力・政治・性格に少し足す。敵は基準値
   if (CH_OFF || !U) return CH_N;
@@ -8817,7 +8819,41 @@ const Voice = {
 };
 if (Voice.ok) { Voice.pick(); speechSynthesis.onvoiceschanged = () => Voice.pick(); }
 // ---- 誰が話しているか：話している娘が撃たれたら、その娘の声・字幕をすぐ止める ----
-const FLUTE_LVL = 0.5, FLUTE_DUCK = 0.5;   // 笛の音量（v7：-6dB）と、声の間のさらに -6dB
+const FLUTE_LVL = 0.5, FLUTE_DUCK = 0.5;
+// ---- BGM の枠：場面（ステージ名）ごとに 1 曲。null なら無音。曲ができたらファイル名を入れるだけ（assets/bgm/ に置く） ----
+//  城攻め・城守り（fort / castle / hasumi / yamajiro）＝bgm2 をずっと。大平原・拠点争奪の野・九重谷＝bgm3、味方が敵の 3 倍以上になったら bgm1 に 2 秒でつなぎ替え（戻さない）
+const BGM = { opening: null, battle: null, victory: null, defeat: null, heigen: 'bgm3.mp3', kyoten: 'bgm3.mp3', kokonoe: 'bgm3.mp3', hasumi: 'bgm2.mp3', frField: null, castle: 'bgm2.mp3', fort: 'bgm2.mp3', yamajiro: 'bgm2.mp3', beach: null, plains: null, snow: null, mtn: null, palace: null, tenhou: null, default: null };
+const BGM_VOL = 0.28, BGM_FADE = 2000;   // 声を邪魔しない大きさ／つなぎ替えの秒数
+const BGM_ST = { cur: null, items: [], upT: 0 };   // items: 鳴らしている Audio [{a, name, t0, dir}]
+function bgmKey() { return (typeof builtStage !== 'undefined' && builtStage) || 'default'; }
+const BGM_UP = { heigen: 1, kyoten: 1, kokonoe: 1 };   // 味方が敵の 3 倍以上になるまで bgm3、なったら bgm1（戻さない）
+function bgmWant() {
+  const k = bgmKey();
+  if (BGM_UP[k]) return BGM_ST.up ? 'bgm1.mp3' : 'bgm3.mp3';
+  return BGM[k] || BGM.default || null;
+}
+function bgmUpper() {   // 生きている味方が敵の 3 倍以上（1 秒に 1 回だけ数える。一度なったら戻さない。戦いが始まり直したら戻す）
+  const now = performance.now(), k = bgmKey(); if (now - BGM_ST.upT < 1000) return; BGM_ST.upT = now;
+  if (!BGM_UP[k] || typeof HG === 'undefined' || !HG.on || !HG.px) { BGM_ST.up = false; BGM_ST.k = k; return; }
+  if (BGM_ST.k !== k || HG.t < (BGM_ST.t || 0) - 1) BGM_ST.up = false;   // 別のステージ／最初からやり直し
+  BGM_ST.k = k; BGM_ST.t = HG.t;
+  if (BGM_ST.up || HG.t < 15 || (KT.on && KT.ph !== 'battle')) return;
+  let b = 0, o = 0; for (const m of HG.px) { if (!m.alive) continue; if (m.team === 'blue') b++; else o++; }
+  if (b + o > 0 && b >= 3 * o) { BGM_ST.up = true; (BGM_ST.log = BGM_ST.log || []).push([Math.round(HG.t), k, b, o]); }
+}
+function bgmTick(playing, combat) {
+  bgmUpper();
+  const want = playing ? bgmWant() : null, now = performance.now();
+  if (BGM_ST.cur !== want) {
+    BGM_ST.cur = want;
+    for (const it of BGM_ST.items) if (it.dir >= 0) { it.dir = -1; it.t0 = now; it.v0 = it.a.volume; }
+    if (want) { try { const a = new Audio('assets/bgm/' + want + '?v=' + ASSET_V); a.loop = true; a.volume = 0; a.play().catch(() => {}); BGM_ST.items.push({ a, name: want, t0: now, dir: 1, v0: 0 }); } catch (_) {} }
+  }
+  for (let i = BGM_ST.items.length - 1; i >= 0; i--) {
+    const it = BGM_ST.items[i], k = Math.min(1, (now - it.t0) / BGM_FADE);
+    if (it.dir > 0) it.a.volume = BGM_VOL * k; else { it.a.volume = it.v0 * (1 - k); if (k >= 1) { try { it.a.pause(); } catch (_) {} BGM_ST.items.splice(i, 1); } }
+  }
+}
 const Talk = {
   cur: null, srcs: [], ws: null, sub: null, subT: 0,
   as(e, fn) { const o = this.cur; this.cur = e || null; try { return fn(); } finally { this.cur = o; } },
@@ -31809,6 +31845,18 @@ function namedFix(e) { if (!e || !e.prof) return; const nm = (e.ukTag || '') + '
   if (C.looks.size && !e._nmSp) { const g = (e.girl && e.girl.id) || (typeof e.spr === 'string' ? e.spr : e.spr && e.spr.id); if (g && !C.looks.has(g)) { e._nmSp = 1; const m = '[named-sprite] ' + C.core + ' shown with ' + g + ' (want ' + [...C.looks].join('/') + ')'; if (NAMED_BAD.length < 200) NAMED_BAD.push(m); console.warn(m); } }   // 名のある娘は、その娘の絵でなければならない
   if (e.prof.pers !== C.pers || (P && e.P !== P) || e.prof.cm !== C.cm || Math.abs((e.figH || 0) * 100 - C.cm) > 0.6) { const m = '[named] ' + C.core + ': ' + (e.P && e.P.desc) + '/' + e.prof.pers + ' ' + Math.round((e.figH || 0) * 100) + 'cm → ' + C.pers + ' ' + C.cm + 'cm'; if (NAMED_BAD.length < 200) NAMED_BAD.push(m); console.warn(m); e.prof.pers = C.pers; e.prof.cm = C.cm; if (P) e.P = P; e.figH = C.cm / 100; } }
 let namedT = 0;
+// 不変条件：体力が 0 以下（または数でない）のまま立っている者は、かならず正しく倒す（倒れた体は消えない）。テストでは記録する
+let hpInvT = 0;
+function hpInvariant(dt) {
+  if ((hpInvT -= dt) > 0) return; hpInvT = 0.5;
+  for (const e of enemies.slice()) {
+    if (e.state === 'down' || typeof e.hp !== 'number' || !(e.hpMax > 0)) continue;
+    if (e.hp > 0) { if (e.hp > e.hpMax * 1.001) e.hp = e.hpMax; continue; }
+    if (TEST) (window.__hpFix = window.__hpFix || []).push([Math.round(time), e.hgK || e.ks2Named || e.kind || '?', e.hg ? 1 : 0, e.hp, e.state]);
+    e.hp = 0; try { killEnemy(e, false, null); } catch (_) {}
+  }
+  if (typeof HG !== 'undefined' && HG.on && HG.px) for (const o of HG.px) if (o.alive && !o.real && !(o.hp > 0)) { if (TEST) (window.__hpFix = window.__hpFix || []).push([Math.round(time), 'mob', 0, o.hp, 'alive']); try { hgDie(o); } catch (_) {} }
+}
 function namedSweep(dt) { if ((namedT -= dt) > 0) return; namedT = 0.5; if (!namedCanon()) return; for (const e of enemies) namedFix(e); for (const e of bodies) namedFix(e); }
 const PAL_TAG = { dock: '兵站室（搬入）', eizen: '営繕室', throne: '侍女', dining: '給仕の侍女', study: '侍女', balcony: '侍女', secr: '秘書室', seimu: '政務室', zaimu: '財務室', gunmu: '軍務室', kaigi: '会議室', dorm: '侍女', rest: '侍女', game: '侍女', manga: '侍女', av: '侍女', book: '書店の侍女', zakka: '雑貨店の侍女', beauty: '美容室の侍女',
   cafe: 'カフェの侍女', rest_r: '侍女', bar: '侍女', lounge: '侍女', conv: 'コンビニの侍女', gym: '侍女', dance: '侍女', banquet: '侍女', karaoke: '侍女', bath_e: '侍女', yuagari: '侍女', hall: '取次の侍女', guard: '近衛室', post: '詰所の侍女', armory: '武器庫係', gunnery: '砲術室', med: '医務室 看護役', logi: '兵站室', kitchen: '厨房の侍女', costume: '衣装室', info: '情報室', kyudo: '弓の侍女', gymnasium: '侍女', budokan: '武術の侍女', practice: '侍女', tennis: '侍女', soccer: '侍女', walk: '侍女' };
@@ -36844,6 +36892,7 @@ function meleeHurtPlayer(att, dmg) { const p = att && att.s ? att.s.position : n
     if (Math.random() < c) { const kind = player.weapon === 1 ? (Math.random() < 0.75 ? 'catch' : 'dodge') : 'dodge'; const ux = (player.pos.x - p.x), uz = (player.pos.z - p.z), L = Math.hypot(ux, uz) || 1; if (kind !== 'dodge') { const q = new V3(player.pos.x - ux / L * 0.4, (player.pos.y || 1.6) - 0.35, player.pos.z - uz / L * 0.4); puff(q, 0xffffff, 2, 0.04, 1.2, 0.1); Sfx.clash && Sfx.clash(); } player.shake = Math.max(player.shake || 0, 0.1); att.cd = (att.cd || 0) * 0.5; PARRY_LOG.p++; PARRY_LOG.k['king_' + kind] = (PARRY_LOG.k['king_' + kind] || 0) + 1; if (!meleeHurtPlayer.said || time - meleeHurtPlayer.said > 6) { meleeHurtPlayer.said = time; popup(kind === 'dodge' ? '身をかわした！' : '懐刀で受け止めた！'); popupTimer = 0.9; } return; } }
   hurtPlayer(dmg); }
 function damageEnemy(e, dmg, from, crit, hit, by = null) {
+  if (!isFinite(dmg)) dmg = 1;   // 数でないダメージで体力が NaN になり、倒れなくなるのを防ぐ
   if (TH.on && by === 'player' && e.thR === 'orange' && e.state !== 'down' && TH.raid && TH.raid.on && TH.raid.ph !== 'after') { thHurt(e, player.pos.clone()); if (crit || dmg >= 3) thHurt(e, player.pos.clone()); return; }   // 天鳳：王の弓・懐刀は乗り込んできた米兵にだけ効く（血は出さず、負傷の段階で）
   if (CAMP.on && CAMP.frozen) return;
   if (KOS.on && e.kosBoss) { kosBossHurt(e, dmg, from, by); return; }   // 南蛮行軍：祝融はかわし、弱ると退く（討ち取れない）
@@ -39613,7 +39662,7 @@ function updateHud(dt) {
   $('popup').style.transform = `translate(-50%,${-50 - (0.9 - Math.max(0, popupTimer)) * 40}%)`;
   hitTimer -= dt; $('hitmark').style.opacity = hitTimer > 0 ? 1 : 0;
   player.hurtT -= dt; $('hurt').style.opacity = Math.max(0, player.hurtT * 1.6) + (player.hp < 25 ? 0.25 + Math.sin(time * 5) * 0.1 : 0);
-  updateTargetInfo(dt); namedSweep(dt); kskTick(dt);
+  updateTargetInfo(dt); namedSweep(dt); kskTick(dt); hpInvariant(dt);
   // レーダー
   const R = 75, sc = R / 45;
   radar.clearRect(0, 0, 150, 150);
@@ -46423,7 +46472,7 @@ function frame(now) {
   updateParticles(state === 'pause' || state === 'over' ? 0 : dt);
   drawScreenPaint(state === 'play' ? dt : 0);
   { const playing = state === 'play', combat = playing && !(wave.inter > 0) && !PLANE.intro && !UK.on && !RK.on;
-    Sfx.ambience(dt, playing, combat); Sfx.flute(!playing || CV.on ? false : fluter.e && fluter.e.state !== 'down' ? fluter.e.s.position.clone().setY(1.5) : null, combat); AudioGuard.tick(dt); SITU.tick(dt); }
+    Sfx.ambience(dt, playing, combat); bgmTick(playing, combat); AudioGuard.tick(dt); SITU.tick(dt); }
   if (sec.fanT > 0 && state === 'play') {   // 扇の風（画面の端に流れる線）
     paintG.strokeStyle = `rgba(255,255,255,${Math.min(0.35, sec.fanT * 0.15)})`; paintG.lineWidth = 2;
     for (let i = 0; i < 7; i++) { const y = innerHeight * (0.2 + i * 0.1) + Math.sin(time * 3 + i) * 10, x = ((time * 400 + i * 180) % (innerWidth + 300)) - 150;

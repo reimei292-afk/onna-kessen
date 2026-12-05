@@ -8115,7 +8115,7 @@ function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.
 function hgPickLive(o, rayDir, bt) { if (!HG.on || !HG.px) return null;
   const hl2 = rayDir.x * rayDir.x + rayDir.z * rayDir.z || 1e-6; let best = null;
   for (const p of HG.px) { if (!p.alive || p.real) continue; const ex = p.x - o.x, ez = p.z - o.z, t = (ex * rayDir.x + ez * rayDir.z) / hl2;
-    if (t <= 0 || t > bt) continue; const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t, h = p.ride ? 2.4 : 1.65;
+    if (t <= 0 || t > bt) continue; const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t - hgGY(p.x, p.z), h = p.ride ? 2.4 : 1.65;   // 起伏のある地面（拠点の野の本陣など）でも地面からの高さで測る
     if (Math.hypot(cx, cz) < 0.4 && y > 0 && y < h) { best = p; bt = t; } }
   return best ? hgLiveFake(best) : null; }
 function hgNamedDown(q) { const U = q.U, e = q.real; if (!U || U.st === 'gone') return; const lead = U.lead === e; U.mor = Math.max(0, U.mor - (lead ? 30 : 12) * chUnit(U).mr); U.dis = Math.max(U.dis, lead ? 12 : 5); HG.evLog.push([Math.round(HG.t), U.name, (lead ? '隊長' : '') + '倒れる', e.prof && e.prof.name]);
@@ -8137,7 +8137,7 @@ let vitalPopT = 0;
 function vitalPop(x, z) { if (time - vitalPopT < 1.2 || state !== 'play') return; if (Math.hypot(x - player.pos.x, z - player.pos.z) < 30) { vitalPopT = time; popup('急所！'); } }
 function hgHurt(o, dmg, byPlayer, from, vk, att) { if (!o.alive) return; if (o.tank) { hgTankHit(o.tank, dmg); return; }
   if (vk && !byPlayer && vitalRoll(vk, att)) { dmg = 999; vitalPop(o.x, o.z); }   // 急所：矢・刃のごくまれな一撃（殿には適用しない）
-  if (o.real) { if (isUp(o.real)) damageEnemy(o.real, dmg * chInd(o.real).def, from || new V3(o.x, 0, o.z), false, null, byPlayer ? 'player' : null); return; }
+  if (o.real) { if (isUp(o.real)) { damageEnemy(o.real, dmg * chInd(o.real).def, from || new V3(o.x, 0, o.z), false, null, byPlayer ? 'player' : null); if (vk === 'arrow' && !isUp(o.real) && from) hgStickOn(o.real, from.x, 1.4, from.z, true, 'chest'); } return; }
   o.kn = 0.25; if (o.hp - dmg > 0) { o.hp -= dmg; return; } if (byPlayer && o.mur && !KT.murRev) KT.murK = (KT.murK || 0) + 1; if (byPlayer) { HG.pK++; if (o.team === 'orange') player.kills++; } hgDie(o); if (byPlayer && sfxGate({ x: o.x, z: o.z }, 60)) Sfx.arrowFlesh(new V3(o.x, 1.2, o.z)); }
 function hgDie(o, realBody) { if (o.chasing != null) hgChaseDrop(o); o.alive = false; o.hp = 0; o.ry = rand(0, 6.28); o.dI = realBody ? -2 : -1; if (!realBody && HG.dg) { const k = (Math.floor(o.x / 4) + 1000) * 2000 + Math.floor(o.z / 4) + 1000; let L = HG.dg.get(k); if (!L) HG.dg.set(k, L = []); L.push(o); } if (o.team === 'blue') HG.lostB++; else HG.lostO++; const U = o.U; U.mor = Math.max(0, U.mor - 70 / U.n * chUnit(U).mr); U.dead = (U.dead || 0) + 1; }
 // ---- 群れの一人ずつ（毎フレーム一部だけ） ----
@@ -8261,11 +8261,11 @@ function hgSep(A) {
 function hgGong(U, drum) { const q = new V3(U.x, 2, U.z); if (!sfxGate(q, 160)) return; const o = Sfx.at(q, 160, 1.2); if (!o) return; if (drum) { Sfx.tone('sine', 95, 48, 0.28, 0.55, 0, o); Sfx.noiseBurst(0.07, 'lowpass', 320, 90, 0.35, 1, 0, o); } else { Sfx.tone('sine', 210, 176, 1.8, 0.4, 0, o); Sfx.tone('triangle', 318, 290, 1.3, 0.16, 0, o); Sfx.noiseBurst(0.12, 'bandpass', 1400, 700, 0.12, 2, 0, o); } }
 //  盾：前から来る矢・刃・ブーメランを受ける。盾持ちのいる隊は、その陰の弓も守られる
 function hgShF(t, x, z) { const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz) || 1; if (t.w === 'shield' && (t.hx * dx + t.hz * dz) / d > 0.1) return 0.3; const U = t.U; if (U.team === 'blue' && U.shUp > 3 && (U.fx * dx + U.fz * dz) / d > 0.3) return t.arch ? 0.6 : 0.8; return 1; }
-function hgRangedHit(t, p, x, z, att) { if (!t || !t.alive) return false; if (KT.on && KT.kk) p *= 1.8; const f = hgShF(t, x, z) * (HG_FM[t.U.fm] || HG_FM.yoko).arr; if (Math.random() < p * f) { hgHurt(t, 1, false, new V3(x, 0, z), 'arrow', att); if (typeof hgStickOn === 'function') hgStickOn(t, x, 1.4, z); const last = HG.tr[HG.tr.length - 1]; if (last && last.t === 0) { last.hitO = t; last.stick = false; } return true; } return false; }
+function hgRangedHit(t, p, x, z, att) { if (!t || !t.alive) return false; if (KT.on && KT.kk) p *= 1.8; const f = hgShF(t, x, z) * (HG_FM[t.U.fm] || HG_FM.yoko).arr; if (Math.random() < p * f) { hgHurt(t, 1, false, new V3(x, 0, z), 'arrow', att); if (typeof hgStickOn === 'function') hgStickOn(t, x, 1.4, z, false, t.alive ? null : 'chest'); const last = HG.tr[HG.tr.length - 1]; if (last && last.t === 0) { last.hitO = t; last.stick = false; } return true; } return false; }
 //  投げナイフ・ブーメラン（王から見える範囲だけ形を飛ばす。ブーメランは弧を描いて戻ってくる）
 function hgThrow(x, z, t, kind, src) { const pp = player.pos, tx = t === player ? pp.x : t.x, tz = t === player ? pp.z : t.z, p = kind === 'knife' ? 0.14 : 0.12, vis = HG.tr.length < (LITE ? 90 : 190) && (x - pp.x) ** 2 + (z - pp.z) ** 2 < 150 * 150;
   const hit = () => { if (t === player) { if (state === 'play' && Math.hypot(pp.x - tx, pp.z - tz) < 2.5 && Math.random() < 0.35) { hurtPlayer(kind === 'knife' ? 4 : 5); popup(kind === 'knife' ? '投げナイフが当たった！' : 'ブーメランが当たった！'); } return; }
-    if (!t.alive) return; if (t.real) { if (isUp(t.real) && Math.random() < p * 1.2 * hgShF(t, x, z)) damageEnemy(t.real, vitalRoll('arrow') ? (vitalPop(t.x, t.z), 999) : 4, new V3(x, 0, z), false, null, null); return; } hgRangedHit(t, p, x, z); };
+    if (!t.alive) return; if (t.real) { if (isUp(t.real) && Math.random() < p * 1.2 * hgShF(t, x, z)) { damageEnemy(t.real, vitalRoll('arrow') ? (vitalPop(t.x, t.z), 999) : 4, new V3(x, 0, z), false, null, null); if (!isUp(t.real)) hgStickOn(t.real, x, 1.4, z, true, 'chest'); } return; } hgRangedHit(t, p, x, z); };
   if (vis) { HG.thrown[kind] = (HG.thrown[kind] || 0) + 1; if (HG.thrown[kind] === 3) hgSeq(kind === 'boom' ? HG_LN.boom : HG_LN.knife, 0.5, 3.6); if (Math.random() < 0.12) hgMobZh(x, z, HG_ZHM.throw); }
   if (!vis) { hit(); return; }
   const a = new V3(x, 1.4, z);
@@ -8294,23 +8294,29 @@ function hgStkInit() {
   im.count = 0; im.frustumCulled = false; im.matrixAutoUpdate = false; im.renderOrder = 2;
   stageRoot.add(im); HG.stkIm = im; HG.stkCap = cap; return im;
 }
-function hgStickOn(target, fx, fy, fz, force) {
+// 刺さる場所：胸・肩・背中・腹・腰・尻・脚（血は出さない）。[重み, 高さ下, 高さ上, 横ぶれ, 前後]
+const HG_STK_ZONES = [[3, 1.12, 1.32, 0.10, 0.04], [2, 1.38, 1.5, 0.20, 0.04], [2, 1.0, 1.35, 0.12, -0.12], [2, 0.95, 1.1, 0.12, 0.05], [2, 0.82, 0.95, 0.18, 0.02], [1.5, 0.72, 0.85, 0.14, -0.12], [2, 0.25, 0.65, 0.10, 0.03]];
+function hgStickOn(target, fx, fy, fz, force, zone) {
   if (!target) return;
   const e = target.s ? target : target.real;
   const o = target.hgO || (target.s ? null : target);
+  if (o) o.arrowN = (o.arrowN || 0) + 1; else if (e) e.arrowN = (e.arrowN || 0) + 1;
+  if (zone === 'chest') force = true;
   const px = (o && o.x != null) ? o.x : (e && e.s ? e.s.position.x : 0);
   const pz = (o && o.z != null) ? o.z : (e && e.s ? e.s.position.z : 0);
   const pp = player.pos;
   if (!force && (px - pp.x) * (px - pp.x) + (pz - pp.z) * (pz - pp.z) > HG_STK_REC * HG_STK_REC) return;
   const terrY = (typeof KT !== 'undefined' && KT.on && typeof ktY === 'function') ? ktY(px, pz) : 0;
   const camY = Math.atan2(pp.x - px, pp.z - pz);
-  const ly = 0.92 + Math.random() * 0.26, lx = -0.1 + (Math.random() - 0.45) * 0.1, lz = 0.05;
+  let ly, lx, lz;
+  if (zone === 'chest') { ly = 1.22; lx = 0; lz = 0.05; }
+  else { let r = Math.random() * 16.5, Z0 = HG_STK_ZONES[0]; for (const z of HG_STK_ZONES) { r -= z[0]; if (r <= 0) { Z0 = z; break; } } ly = Z0[1] + Math.random() * (Z0[2] - Z0[1]); lx = (Math.random() * 2 - 1) * Z0[3]; lz = Z0[4]; }
   const wx = px - fx, wy = (terrY + ly) - (fy != null ? fy : terrY + 1.4), wz = pz - fz;
   const len = Math.hypot(wx, wy, wz) || 1;
   const dx = wx / len, dy = wy / len, dz = wz / len;
   const rx = Math.cos(camY), rz = -Math.sin(camY), fx2 = Math.sin(camY), fz2 = Math.cos(camY);
-  const rec = { lx, ly, lz, ldx: dx * rx + dz * rz, ldy: dy, ldz: dx * fx2 + dz * fz2 };
-  if (o) { if (!o.stk) o.stk = []; o.stk.push(rec); if (o.stk.length > HG_STK_CAP) o.stk.shift(); }
+  const rec = { lx, ly, lz, ldx: dx * rx + dz * rz, ldy: dy, ldz: dx * fx2 + dz * fz2, ch: zone === 'chest' };
+  if (o) { if (!o.stk) o.stk = []; if (rec.ch) { const k = o.stk.findIndex(r => r.ch); if (k >= 0) o.stk.splice(k, 1); } o.stk.push(rec); while (o.stk.length > HG_STK_CAP) { const k = o.stk.findIndex(r => !r.ch); o.stk.splice(k < 0 ? 0 : k, 1); } }
   if (e && e.s) {
     const pt = e.s.position.clone(); pt.y = (e.baseY != null ? e.baseY : pt.y) + ly;
     const dir = new V3(dx, dy, dz);
@@ -8357,9 +8363,9 @@ function hgStkMatrix(o, rec, fallen) {
     // 倒れた写真（頭が左、胸は左から 27%、高さは写真の半分ほど）。矢は胸に、上から手前へ突き出すように
     const G = o.G, dw = (G && G.dw) || 1.6, dh = (G && G.dh) || 0.5;
     _stkD.position.set(o.x, terrY + 0.02, o.z); _stkD.rotation.set(0, yaw, 0, 'XYZ'); _stkD.scale.set(1, 1, 1); _stkD.updateMatrix();
-    const j = ((rec.lx || 0) + 0.1) * 0.6, k = ((rec.ly || 1.05) - 1.05) * 0.3;
+    const bx = dw * (0.5 - clamp(rec.ly == null ? 1.22 : rec.ly, 0.15, 1.55) / 1.65), by = dh * 0.5 + (rec.lx || 0) * 0.5 * (dh / 0.5);   // 頭が左・足が右：高さを体の長さに置き換える
     _stkDir.set(clamp(rec.ldx || 0, -0.4, 0.4), -0.55, -0.8).normalize();
-    _stkL.position.set(-0.23 * dw + j, dh * 0.5 + k, 0.03);
+    _stkL.position.set(bx, by, 0.03 + (rec.lz || 0) * 0.2);
     _stkL.position.addScaledVector(_stkDir, -0.32);
     _stkL.quaternion.setFromUnitVectors(Z, _stkDir);
     _stkL.scale.setScalar(1.55); _stkL.updateMatrix();
@@ -8609,7 +8615,7 @@ function hgDuelEnd(why) { const D = HG.duel, e = HG.shu; if (!D) return; HG.duel
 // ---- 王（プレイヤー）の矢が群れに当たる／敵の矢が王に ----
 function hgArrowHit(p0, sx, sz, sl, sy) { let best = null, bt = 2; const cx = Math.floor(p0.x / 8), cz = Math.floor(p0.z / 8);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const tm of [1, 0]) { const L = HG.grid.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + tm); if (!L) continue;
-    for (const o of L) { if (!o.alive || o.real) continue; const t = clamp(((o.x - p0.x) * sx + (o.z - p0.z) * sz) / sl, 0, 1), d = Math.hypot(p0.x + sx * t - o.x, p0.z + sz * t - o.z), y = p0.y + sy * t - (o.tank ? 0 : (o.U && o.U.kind === 'cav' ? HG_RY : 0)); const rad = o.tank ? 1.5 : 0.34, yTop = o.tank ? 2.2 : 1.62; if (d < rad && y > 0 && y < yTop && t < bt) { bt = t; best = o; } } }
+    for (const o of L) { if (!o.alive || o.real) continue; const t = clamp(((o.x - p0.x) * sx + (o.z - p0.z) * sz) / sl, 0, 1), d = Math.hypot(p0.x + sx * t - o.x, p0.z + sz * t - o.z), y = p0.y + sy * t - hgGY(o.x, o.z) - (o.tank ? 0 : (o.U && o.U.kind === 'cav' ? HG_RY : 0)); const rad = o.tank ? 1.5 : 0.34, yTop = o.tank ? 2.2 : 1.62; if (d < rad && y > 0 && y < yTop && t < bt) { bt = t; best = o; } } }
   return best ? { o: best, t: bt } : null; }
 function hgThreat(dt) { if ((HG.enT -= dt) > 0) return; HG.enT = 1.1; const pp = player.pos, o = hgNear(pp.x, pp.z, 'orange', 80); if (!o || o.real) return; const d = Math.hypot(o.x - pp.x, o.z - pp.z);
   if (o.arch && d > 30 && Math.random() < 0.3) { const from = new V3(o.x, 1.4, o.z), T = Math.max(0.6, d / 32), vel = new V3((pp.x - o.x) / T + rand(-1.5, 1.5), (pp.y + 1.2 - 1.4) / T + 4.9 * T, (pp.z - o.z) / T + rand(-1.5, 1.5)); addArrow('orange', from, vel, { dmg: 5 }); o.atk = 0.5; } }
@@ -36899,6 +36905,7 @@ function damageEnemy(e, dmg, from, crit, hit, by = null) {
   if (by && by !== 'player' && by.state !== 'down' && enemies.includes(by)) { e.tgt = by; e.tgtT = 2; }   // 撃ってきた相手に向き直る
   if (e.perch && e.perch.tower && e.team === DEF()) { const t = e.perch.x < 0 ? towers.west : towers.east; t.press += 1.5; }
   if (TEST && e.hp <= 0 && by && by.mg) { window.__mgk = (window.__mgk || 0) + 1; e.mgKilled = true; (window.__mgkl = window.__mgkl || []).push([e.boat ? e.boat.name : '-', e.seated ? 'boat' : (e.s.position.z < 0 ? 'shallows' : 'beach'), Math.round(e.s.position.z)]); }
+  if (e.hp <= 0 && hit && hit.arrow && e.s && e.figH) { try { const dd = hit.dir ? hit.dir.clone() : new V3(from ? e.s.position.x - from.x : 0, -0.1, from ? e.s.position.z - from.z : 1); const pc = e.s.position.clone(); pc.y = e.baseY + e.figH * 0.74; stickArrow(e, pc, dd); e.arrowN = (e.arrowN || 0) + 1; } catch (_) {} }   // 矢で倒れたら胸の真ん中に一本
   if (e.hp <= 0) { if (!byPlayer && by && by.prof) e.killer = by;
     if (window.__kstat) window.__kstat.push({ team: e.team, kind: e.kind, by: byPlayer ? 'player' : by && by.kind }); killEnemy(e, byPlayer, from); return; }
   hitVoiceDmg(e, byPlayer ? player.pos : by && by.s ? by.s.position : from);   // 短い声（全ステージ共通）
@@ -39638,7 +39645,7 @@ function updateHud(dt) {
 const rayDir = new V3();
 let targetShown = null, targetHold = 0;
 //  倒れた群れの体（絵）にも照準で詳細を出す：倒れた位置だけの軽い格子から、照準の地面の点に近い一人を探す（体は重ねて描かない）
-function hgPickBody(c, d) { if (!HG.dg || d.y > -0.02) return null; const t = (0.25 - c.y) / d.y; if (t <= 0 || t > 60) return null; const x = c.x + d.x * t, z = c.z + d.z * t, cx = Math.floor(x / 4), cz = Math.floor(z / 4); let best = null, bd = 1.0;
+function hgPickBody(c, d) { if (!HG.dg || d.y > -0.02) return null; let g = hgGY(c.x, c.z), t = (0.25 + g - c.y) / d.y; for (let k = 0; k < 3 && t > 0; k++) { g = hgGY(c.x + d.x * t, c.z + d.z * t); t = (0.25 + g - c.y) / d.y; } if (t <= 0 || t > 60) return null; const x = c.x + d.x * t, z = c.z + d.z * t, cx = Math.floor(x / 4), cz = Math.floor(z / 4); let best = null, bd = 1.0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = HG.dg.get((cx + i + 1000) * 2000 + cz + j + 1000); if (L) for (const o of L) { const q = Math.hypot(o.x - x, o.z - z); if (q < bd) { bd = q; best = o; } } }
   if (!best) return null; if (!best.fake) { const G = GIRLS[best.gid], pr = best.prof || makeProfile(); if (!best.prof && best.team === 'orange') pr.name = ks2Name('cn'); best.prof = pr;
     best.fake = { state: 'down', team: best.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: best.arch ? 'archer' : 'mob', hp: 0, hpMax: 1, figH: (pr.cm || 160) / 100, s: { position: new V3(best.x, 0, best.z) }, baseY: 0, crouch: 0 }; }

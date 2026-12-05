@@ -6647,6 +6647,7 @@ function ktMk(k, U, dx, dz) {
   return e;
 }
 function ktUnit(name, team, x, z, n, mix, opt) {
+  if (KT.kkSetup) n = Math.max(1, Math.round(n * KK_NK));   // 九重谷の開幕の兵数（拠点争奪の野と同じくらいの重さに）
   const bow = mix && (mix.bow || mix.xb) || 0.2;
   const U = hgUnit(name, team, x, z, n, bow, Object.assign({ mix, goT: 1e9 }, opt || {}));
   U.mix = mix; if (mix && mix.xb) { U.reg = true; U.xbow = true; }
@@ -7401,6 +7402,7 @@ const KK_CAMPS0 = [
   [60, -40, 'orange', 'medical', 0, 'k4', '西 林の拠点', 4], [-70, 30, 'orange', 'supply', 0, 'k5', '東 林の拠点', 5], [0, 160, 'orange', 'both', 0, 'k6', '北 峠の関所', 6],
   [-60, 290, 'orange', 'medical', 0, 'k7', '北東 城下町の拠点', 7], [65, 330, 'orange', 'supply', 0, 'k8', '北西 城下町の拠点', 8], [0, 470, 'orange', 'both', 1, 'k9', '山城（中国軍 本陣）', 9]
 ];
+const KK_NK = 0.75;   // 九重谷：開幕の各隊の人数の倍率（5,100 人では描画が重く、拠点争奪の野の 6 割弱の速さだった）
 const KKV = { Z0: -720, Z1: 720, DZ: 5, cxT: null, hwT: null, flT: null };
 const KK_NUM = ['', '第一', '第二', '第三', '第四', '第五', '第六', '第七', '第八', '第九'];
 const KK_LN = {
@@ -7548,7 +7550,7 @@ function kkStart() {
   KT.on = true; HG.on = true; hgReset(); hgLook(); kkLook(); ktClear();
   HG.cap = 5800; CFG.maxBodies = Math.max(CFG.maxBodies || 0, 6500);
   HG.lkB = hgLooks('blue'); HG.lkO = hgLooks('orange'); HG.W = hgWeapons(HG.cap, 80);
-  KT.res = null; KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0; KT.murK = 0; KT.murRev = false; KT.mur = null; KT.kkSaid = {}; KT.kkLog = []; KT.capN = 0;
+  KT.kkSetup = true; KT.res = null; KT.t = 0; KT.battleT = 0; KT.ph = 'open'; KT.pt = 0; KT.done = false; KT.helpSaid = {}; KT.murmurT = 0; KT.murK = 0; KT.murRev = false; KT.mur = null; KT.kkSaid = {}; KT.kkLog = []; KT.capN = 0;
   for (const C of kkCamps()) { const B = ktMkCamp(C[0], C[1], C[2], C[3], !!C[4], C[5], C[6]); B.num = C[7]; B.r = C[4] ? 20 : 16; if (B.flag) B.flag.scale.setScalar(1.5); }
   const mixBal = { sh: 0.22, sp: 0.43, ng: 0.15, bow: 0.20 }, mixBow = { sh: 0.10, sp: 0.20, ng: 0.25, bow: 0.45 }, mixFast = { sh: 0.14, sp: 0.42, ng: 0.18, bow: 0.26 };
   const mixCnSp = { sh: 0.35, sp: 0.45, ng: 0.05, xb: 0.15 }, mixCnXb = { sh: 0.18, sp: 0.28, ng: 0.10, xb: 0.44 }, mixCnFa = { sh: 0.15, sp: 0.40, ng: 0.18, xb: 0.27 };
@@ -7581,7 +7583,7 @@ function kkStart() {
       const q = { team: 'orange', U: M, x: e.s.position.x, z: e.s.position.z, hp: 10, alive: true, arch: false, w: 'spear', real: e, named: true, mur: true, hx: 0, hz: -1, hold: 0 }; e.kkNm = q; HG.nm.push(q);   /* hgO は付けない：hgO があると群れの者の頭脳（隊列の枠）で動き、枠が無いので位置が NaN になっていた */ M.lead = e; KT.mur = e; } }
   // 開場：上陸した浜、北（谷の奥）を向く
   player.pos.set(jx + 4, ktH(jx + 4, jz + 18), jz + 18); player.yaw = Math.PI; player.pitch = 0.05; if (player.vel) player.vel.set(0, 0, 0); player.terrOk = null;
-  showBanner('九重谷', '奪われた谷を、海から取り返す'); bannerTimer = 4.5;
+  KT.kkSetup = false; showBanner('九重谷', '奪われた谷を、海から取り返す'); bannerTimer = 4.5;
   ktHud().style.display = 'block'; kkMap();
   if (TEST) window.__kt = { KT, hg: HG, step: (n, dt) => { const d = dt || 0.1; for (let i = 0; i < n; i++) { time += d; if (typeof hgUpdate === 'function') hgUpdate(d); if (typeof updatePlayer === 'function') updatePlayer(d); if (typeof updateEnemies === 'function') updateEnemies(d); if (typeof ktPost === 'function') ktPost(d); if (typeof updateTags === 'function') updateTags(); } } };
 }

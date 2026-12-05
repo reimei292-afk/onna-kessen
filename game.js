@@ -8628,7 +8628,7 @@ function grTick(e, dt) {
   let R = e.grRet;
   if (!R) { if (!(e.hp <= e.hpMax * 0.5) || (KT.on && KT.ph !== 'battle') || HG.done) return false;
     R = e.grRet = Object.assign(grPick(e), { ph: 'go', t0: HG.t, reT: 3 }); (HG.grLog = HG.grLog || []).push([Math.round(HG.t), e.ks2Title || '', e.team, R.kind, R.B ? R.B.label : null, +e.hp.toFixed(1)]);
-    const U = e.hgU; if (U && U.st !== 'gone') { U.grRet = R; U.grGen = e; }   // 隊も大将について退く
+    const U = e.hgU; if (U && U.st !== 'gone') { U.grRet = R; U.grGen = e; if (U.grTx0 == null) { U.grTx0 = U.tx; U.grTz0 = U.tz; } }   // 隊も大将について退く
     if (e.team === 'blue') hgSay('ojou', R.kind === 'hub' ? GR_LN.ojouHub : GR_LN.ojouRear, 1.95); else hgZh(e, R.kind === 'hub' ? GR_LN.cnHub : GR_LN.cnRear, 1.95); }
   grUnit(e, R, dt);
   if (R.ph === 'go') {
@@ -8638,7 +8638,7 @@ function grTick(e, dt) {
   // 手当て：二分ほどで空から満ちる速さ。九割まで治り、20 秒以上休んだら隊へ戻る
   e.moving = false; e.hp = Math.min(e.hpMax, e.hp + e.hpMax / 120 * dt);
   if ((R.reT -= dt) <= 0) { R.reT = 2; if ((R.B && R.B.team !== e.team) || grFoes(e.s.position.x, e.s.position.z, e.team, 18).length >= 6) { Object.assign(R, grPick(e), { ph: 'go' }); return true; } }
-  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20) { e.grRet = null; const U = e.hgU; if (U && U.grRet === R) { U.grRet = null; U.grGen = null; U.thT = 0; } HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
+  if (e.hp >= e.hpMax * 0.9 && HG.t - R.tA > 20) { e.grRet = null; const U = e.hgU; if (U && U.grRet === R) { U.grRet = null; U.grGen = null; U.thT = 0; if ((U.role === 'hq' || U.kind === 'hq') && U.grTx0 != null) { U.tx = U.grTx0; U.tz = U.grTz0; U.st = 'march'; } U.grTx0 = U.grTz0 = null; }   /* 本陣の隊は元の場所へ戻る */ HG.grLog.push([Math.round(HG.t), e.ks2Title || '', 'return', +e.hp.toFixed(1)]); }
   return true;
 }
 // 退く大将の隊：同じ場所へ向かい、着いたら大将のまわりで守りを固める。拠点（なければ本陣の後ろ）で、敵が近くにいなければ群れの兵も手当てを受ける（九重谷の休む決まりと同じ速さ）
@@ -8648,8 +8648,8 @@ function grUnit(e, R, dt) { const U = e.hgU; if (!U || U.st === 'gone' || U.grRe
   if (R.ph === 'go') { if (U.st !== 'rout') U.st = 'march'; const dx = p.x - U.x, dz = p.z - U.z, l = Math.hypot(dx, dz); if (l > 1) { U.fx = dx / l; U.fz = dz / l; } return; }
   if (U.st !== 'rout') U.st = 'hold';
   if ((U.grHT = (U.grHT || 0) - dt) > 0) return; U.grHT = 1;
-  if (Math.hypot(U.x - R.x, U.z - R.z) > 30 || grFoes(U.x, U.z, U.team, 30).length) return;
-  const hl = typeof chUnit === 'function' ? chUnit(U).hl : 1; let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5) { o.hp = Math.min(5, o.hp + 0.8 * hl); o.ktFt = 0; n++; }
+  if (grFoes(R.x, R.z, U.team, 30).length) return;   // 拠点のそばに敵がいれば手当てできない
+  const hl = typeof chUnit === 'function' ? chUnit(U).hl : 1; let n = 0; for (const o of U.mem) if (o.alive && !o.real && o.hp < 5 && Math.hypot(o.x - R.x, o.z - R.z) < 40) {   /* 拠点に着いた者から */ o.hp = Math.min(5, o.hp + 0.8 * hl); o.ktFt = 0; n++; }
   for (const x of HG.real || []) if (x !== e && x.hgU === U && isUp(x) && x.hp < x.hpMax) x.hp = Math.min(x.hpMax, x.hp + 0.5);
   HG.grHeal = (HG.grHeal || 0) + n; }
 function hgRealBrain(e, dt) { const o = e.hgO, U = o.U, p = e.s.position, foe = e.team === 'blue' ? 'orange' : 'blue'; o.x = p.x; o.z = p.z; o.hp = e.hp;

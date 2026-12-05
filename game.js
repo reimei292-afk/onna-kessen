@@ -7768,7 +7768,7 @@ function hgLiveFake(p) { const G = GIRLS[p.gid]; if (!p.prof || !p.prof.name) p.
 function hgPickLive(o, rayDir, bt) { if (!HG.on || !HG.px) return null;
   const hl2 = rayDir.x * rayDir.x + rayDir.z * rayDir.z || 1e-6; let best = null;
   for (const p of HG.px) { if (!p.alive || p.real) continue; const ex = p.x - o.x, ez = p.z - o.z, t = (ex * rayDir.x + ez * rayDir.z) / hl2;
-    if (t <= 0 || t > bt) continue; const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t, h = p.ride ? 2.4 : 1.65;
+    if (t <= 0 || t > bt) continue; const cx = rayDir.x * t - ex, cz = rayDir.z * t - ez, y = o.y + rayDir.y * t - hgGY(p.x, p.z), h = p.ride ? 2.4 : 1.65;   // 起伏のある地面（拠点の野の本陣など）でも地面からの高さで測る
     if (Math.hypot(cx, cz) < 0.4 && y > 0 && y < h) { best = p; bt = t; } }
   return best ? hgLiveFake(best) : null; }
 function hgNamedDown(q) { const U = q.U, e = q.real; if (!U || U.st === 'gone') return; const lead = U.lead === e; U.mor = Math.max(0, U.mor - (lead ? 30 : 12) * chUnit(U).mr); U.dis = Math.max(U.dis, lead ? 12 : 5); HG.evLog.push([Math.round(HG.t), U.name, (lead ? '隊長' : '') + '倒れる', e.prof && e.prof.name]);
@@ -8250,7 +8250,7 @@ function hgDuelEnd(why) { const D = HG.duel, e = HG.shu; if (!D) return; HG.duel
 // ---- 王（プレイヤー）の矢が群れに当たる／敵の矢が王に ----
 function hgArrowHit(p0, sx, sz, sl, sy) { let best = null, bt = 2; const cx = Math.floor(p0.x / 8), cz = Math.floor(p0.z / 8);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const tm of [1, 0]) { const L = HG.grid.get(((cx + i + 500) * 1000 + cz + j + 500) * 2 + tm); if (!L) continue;
-    for (const o of L) { if (!o.alive || o.real) continue; const t = clamp(((o.x - p0.x) * sx + (o.z - p0.z) * sz) / sl, 0, 1), d = Math.hypot(p0.x + sx * t - o.x, p0.z + sz * t - o.z), y = p0.y + sy * t - (o.tank ? 0 : (o.U && o.U.kind === 'cav' ? HG_RY : 0)); const rad = o.tank ? 1.5 : 0.34, yTop = o.tank ? 2.2 : 1.62; if (d < rad && y > 0 && y < yTop && t < bt) { bt = t; best = o; } } }
+    for (const o of L) { if (!o.alive || o.real) continue; const t = clamp(((o.x - p0.x) * sx + (o.z - p0.z) * sz) / sl, 0, 1), d = Math.hypot(p0.x + sx * t - o.x, p0.z + sz * t - o.z), y = p0.y + sy * t - hgGY(o.x, o.z) - (o.tank ? 0 : (o.U && o.U.kind === 'cav' ? HG_RY : 0)); const rad = o.tank ? 1.5 : 0.34, yTop = o.tank ? 2.2 : 1.62; if (d < rad && y > 0 && y < yTop && t < bt) { bt = t; best = o; } } }
   return best ? { o: best, t: bt } : null; }
 function hgThreat(dt) { if ((HG.enT -= dt) > 0) return; HG.enT = 1.1; const pp = player.pos, o = hgNear(pp.x, pp.z, 'orange', 80); if (!o || o.real) return; const d = Math.hypot(o.x - pp.x, o.z - pp.z);
   if (o.arch && d > 30 && Math.random() < 0.3) { const from = new V3(o.x, 1.4, o.z), T = Math.max(0.6, d / 32), vel = new V3((pp.x - o.x) / T + rand(-1.5, 1.5), (pp.y + 1.2 - 1.4) / T + 4.9 * T, (pp.z - o.z) / T + rand(-1.5, 1.5)); addArrow('orange', from, vel, { dmg: 5 }); o.atk = 0.5; } }
@@ -34007,7 +34007,7 @@ function synthWalk(g) {
   } catch (err) { return null; }
   return { key: 'walk_side', seq: [0, 1, 2, 3, 4, 5], n: 6, steps: 2, contact: 0, frs };
 }
-const ASSET_V = '20261205d';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
+const ASSET_V = '20261205e';   // 写真を差し替えたら上げる（ブラウザのキャッシュ対策。index.html の ?v= も合わせる）
 function loadFrames(done) {
   const meta = window.FRAME_META || {}, data = window.FRAME_DATA || {};
   const useFiles = /^https?:/.test(location.protocol), loader = new THREE.TextureLoader();
@@ -39274,7 +39274,7 @@ function updateHud(dt) {
 const rayDir = new V3();
 let targetShown = null, targetHold = 0;
 //  倒れた群れの体（絵）にも照準で詳細を出す：倒れた位置だけの軽い格子から、照準の地面の点に近い一人を探す（体は重ねて描かない）
-function hgPickBody(c, d) { if (!HG.dg || d.y > -0.02) return null; const t = (0.25 - c.y) / d.y; if (t <= 0 || t > 60) return null; const x = c.x + d.x * t, z = c.z + d.z * t, cx = Math.floor(x / 4), cz = Math.floor(z / 4); let best = null, bd = 1.0;
+function hgPickBody(c, d) { if (!HG.dg || d.y > -0.02) return null; let g = hgGY(c.x, c.z), t = (0.25 + g - c.y) / d.y; for (let k = 0; k < 3 && t > 0; k++) { g = hgGY(c.x + d.x * t, c.z + d.z * t); t = (0.25 + g - c.y) / d.y; } if (t <= 0 || t > 60) return null; const x = c.x + d.x * t, z = c.z + d.z * t, cx = Math.floor(x / 4), cz = Math.floor(z / 4); let best = null, bd = 1.0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = HG.dg.get((cx + i + 1000) * 2000 + cz + j + 1000); if (L) for (const o of L) { const q = Math.hypot(o.x - x, o.z - z); if (q < bd) { bd = q; best = o; } } }
   if (!best) return null; if (!best.fake) { const G = GIRLS[best.gid], pr = best.prof || makeProfile(); if (!best.prof && best.team === 'orange') pr.name = ks2Name('cn'); best.prof = pr;
     best.fake = { state: 'down', team: best.team, spr: G && G.spr, prof: pr, P: PERS[pr.pers] || PERS[PERS_KEYS[0]], kind: best.arch ? 'archer' : 'mob', hp: 0, hpMax: 1, figH: (pr.cm || 160) / 100, s: { position: new V3(best.x, 0, best.z) }, baseY: 0, crouch: 0 }; }

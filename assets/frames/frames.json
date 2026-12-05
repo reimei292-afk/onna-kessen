@@ -250,58 +250,42 @@
   }
  },
  "jp19": {
-  "side": {
-   "hk": 1.0094,
-   "aspect": 0.1591,
-   "ax": 0.4634,
-   "dir": 1,
-   "file": "assets/jp_jijo/jp19_2side.png"
-  },
-  "back": {
-   "hk": 1.0142,
-   "aspect": 0.2562,
-   "ax": 0.4822,
-   "dir": 0,
-   "file": "assets/jp_jijo/jp19_4back.png"
-  },
-  "walk": {
-   "hk": 0.9937,
-   "aspect": 0.3122,
-   "ax": 0.4524,
-   "dir": 0,
-   "file": "assets/jp_jijo/jp19_walk.png"
-  },
-  "stab": {
-   "hk": 0.9354,
-   "aspect": 0.697,
-   "ax": 0.4823,
-   "dir": 1,
-   "file": "assets/jp_jijo/jp19_stab.png"
-  },
-  "bow": {
-   "hk": 1.1228,
-   "aspect": 0.5021,
-   "ax": 0.6802,
-   "dir": -1,
-   "file": "assets/jp_jijo/jp19_bow.png"
-  },
-  "down": {
-   "hk": 0.2551,
-   "aspect": 3.9198,
-   "ax": 0.5,
-   "dir": -1,
-   "file": "assets/jp_jijo/jp19_5body.png"
-  },
-  "slump": {
-   "hk": 0.8583,
-   "aspect": 1.3028,
-   "ax": 0.5,
-   "dir": 1,
-   "file": "assets/jp_jijo/jp19_slump.png",
-   "ry": 0.749,
-   "rx": 0.597
-  }
+ "front": {
+  "hk": 1.0158,
+  "aspect": 0.2544,
+  "ax": 0.5024,
+  "dir": 0,
+  "file": "assets/jp_jijo/jp19_1front.png"
  },
+ "side": {
+  "hk": 1.025,
+  "aspect": 0.1844,
+  "ax": 0.4632,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp19_2side.png"
+ },
+ "front_diag": {
+  "hk": 1.0181,
+  "aspect": 0.23,
+  "ax": 0.4966,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp19_3diag.png"
+ },
+ "back": {
+  "hk": 1.0238,
+  "aspect": 0.2567,
+  "ax": 0.4891,
+  "dir": 0,
+  "file": "assets/jp_jijo/jp19_4back.png"
+ },
+ "down": {
+  "hk": 0.2231,
+  "aspect": 4.4818,
+  "ax": 0.5,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp19_5body.png"
+ }
+},
  "jp20": {
   "side": {
    "hk": 1.0206,
@@ -1176,43 +1160,42 @@
   }
  },
  "jp28": {
-  "front": {
-   "hk": 1.0095,
-   "aspect": 0.2844,
-   "ax": 0.6392,
-   "dir": 0,
-   "file": "assets/jp_jijo/jp28_1front.png",
-   "ref": 634
-  },
-  "side": {
-   "hk": 1.0095,
-   "aspect": 0.1672,
-   "ax": 0.4476,
-   "dir": 1,
-   "file": "assets/jp_jijo/jp28_2side.png"
-  },
-  "back": {
-   "hk": 1.0158,
-   "aspect": 0.2531,
-   "ax": 0.4745,
-   "dir": 0,
-   "file": "assets/jp_jijo/jp28_4back.png"
-  },
-  "walk": {
-   "hk": 0.9937,
-   "aspect": 0.4302,
-   "ax": 0.4794,
-   "dir": 0,
-   "file": "assets/jp_jijo/jp28_walk.png"
-  },
-  "down": {
-   "hk": 0.194,
-   "aspect": 5.1545,
-   "ax": 0.5,
-   "dir": -1,
-   "file": "assets/jp_jijo/jp28_5body.png"
-  }
+ "front": {
+  "hk": 1.0124,
+  "aspect": 0.2678,
+  "ax": 0.4937,
+  "dir": 0,
+  "file": "assets/jp_jijo/jp28_1front.png"
  },
+ "side": {
+  "hk": 1.0078,
+  "aspect": 0.1633,
+  "ax": 0.5481,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp28_2side.png"
+ },
+ "front_diag": {
+  "hk": 1.0147,
+  "aspect": 0.2378,
+  "ax": 0.4909,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp28_3diag.png"
+ },
+ "back": {
+  "hk": 1.0169,
+  "aspect": 0.2611,
+  "ax": 0.4885,
+  "dir": 0,
+  "file": "assets/jp_jijo/jp28_4back.png"
+ },
+ "down": {
+  "hk": 0.2308,
+  "aspect": 4.3324,
+  "ax": 0.5,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp28_5body.png"
+ }
+},
  "jp07": {
   "down": {
    "hk": 0.3051,
@@ -1277,14 +1260,42 @@
   }
  },
  "jp15": {
-  "down": {
-   "hk": 0.2031,
-   "aspect": 4.9231,
-   "ax": 0.5,
-   "dir": -1,
-   "file": "assets/jp_jijo/jp15_5body.png"
-  }
+ "front": {
+  "hk": 1.0181,
+  "aspect": 0.2522,
+  "ax": 0.504,
+  "dir": 0,
+  "file": "assets/jp_jijo/jp15_1front.png"
  },
+ "side": {
+  "hk": 1.0158,
+  "aspect": 0.1622,
+  "ax": 0.5344,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp15_2side.png"
+ },
+ "front_diag": {
+  "hk": 1.0158,
+  "aspect": 0.2267,
+  "ax": 0.495,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp15_3diag.png"
+ },
+ "back": {
+  "hk": 1.0285,
+  "aspect": 0.2533,
+  "ax": 0.4835,
+  "dir": 0,
+  "file": "assets/jp_jijo/jp15_4back.png"
+ },
+ "down": {
+  "hk": 0.1963,
+  "aspect": 5.0955,
+  "ax": 0.5,
+  "dir": -1,
+  "file": "assets/jp_jijo/jp15_5body.png"
+ }
+},
  "jp16": {
   "down": {
    "hk": 0.2462,
